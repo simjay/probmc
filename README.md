@@ -372,16 +372,3 @@ If you use ProbMC in your research, please cite:
   note={A flexible Python framework for matrix completion with uncertainty quantification}
 }
 ```
-
-## Acknowledgments
-
-- Built with NumPy, SciPy, and scikit-learn
-- Inspired by research in probabilistic matrix completion and causal inference
-- Benchmark framework influenced by Agarwal et al. (Causal Matrix Completion)
-
-## Documentation
-
-For detailed documentation, tutorials, and API reference:
-- **Documentation**: https://probmc.readthedocs.io (coming soon)
-- **Examples**: See `examples/` directory
-- **Tutorials**: See `docs/` directory
