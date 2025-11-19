@@ -1,0 +1,108 @@
+/* Custom styles for ProbMC documentation */
+
+/* Improve code block styling */
+.highlight {
+    background-color: #f8f9fa;
+    border: 1px solid #e9ecef;
+    border-radius: 4px;
+    padding: 1rem;
+    margin: 1rem 0;
+}
+
+/* Style function signatures */
+.sig {
+    font-family: 'Courier New', monospace;
+    background-color: #f8f9fa;
+    padding: 0.2rem 0.4rem;
+    border-radius: 3px;
+}
+
+/* Improve table styling */
+.wy-table-responsive table td,
+.wy-table-responsive table th {
+    white-space: normal;
+}
+
+/* Style admonitions */
+.admonition {
+    border-radius: 4px;
+    margin: 1rem 0;
+}
+
+.admonition-title {
+    font-weight: bold;
+}
+
+/* Improve navigation */
+.wy-nav-side {
+    background-color: #2c3e50;
+}
+
+.wy-nav-top {
+    background-color: #34495e;
+}
+
+/* Style buttons and links */
+.btn {
+    display: inline-block;
+    padding: 0.5rem 1rem;
+    background-color: #3498db;
+    color: white;
+    text-decoration: none;
+    border-radius: 4px;
+    margin: 0.5rem 0;
+}
+
+.btn:hover {
+    background-color: #2980b9;
+    color: white;
+    text-decoration: none;
+}
+
+/* Improve readability */
+.wy-content {
+    max-width: 1200px;
+}
+
+/* Style code examples */
+.code-block {
+    background-color: #f8f9fa;
+    border: 1px solid #e9ecef;
+    border-radius: 4px;
+    padding: 1rem;
+    margin: 1rem 0;
+    overflow-x: auto;
+}
+
+/* Improve function documentation */
+.function {
+    margin-bottom: 2rem;
+    padding: 1rem;
+    border: 1px solid #e9ecef;
+    border-radius: 4px;
+    background-color: #f8f9fa;
+}
+
+.function h3 {
+    margin-top: 0;
+    color: #2c3e50;
+}
+
+/* Style parameter tables */
+.parameter-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1rem 0;
+}
+
+.parameter-table th,
+.parameter-table td {
+    border: 1px solid #e9ecef;
+    padding: 0.5rem;
+    text-align: left;
+}
+
+.parameter-table th {
+    background-color: #f8f9fa;
+    font-weight: bold;
+} 
