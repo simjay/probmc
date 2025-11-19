@@ -184,10 +184,12 @@ make clean
 ### Model Architecture
 
 ```
-X = f(U, V) + ΔX + ε
-    ↑         ↑      ↑
+X = f(U, V)  +  ΔX  +  ε
+      ↑         ↑      ↑
 Structured  Residual  Noise
-(Deterministic) (Probabilistic)
+
+Structured: Deterministic
+Residual: Probabilistic
 ```
 
 ## Usage Examples
@@ -351,27 +353,6 @@ python -m pytest tests/ --cov=probmc --cov-report=html
 # Run specific test modules
 python -m pytest tests/core/test_model.py -v
 python -m pytest tests/integration/test_end_to_end.py -v
-```
-
-### Development Setup
-
-```bash
-# Clone repository
-git clone https://github.com/simjay/probmc.git
-cd probmc
-
-# Create conda environment
-conda create -n probmc python=3.11
-conda activate probmc
-
-# Install in development mode
-pip install -e .
-
-# Run tests
-make test
-
-# Check code style
-make check
 ```
 
 ## License
