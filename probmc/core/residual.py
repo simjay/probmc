@@ -337,7 +337,7 @@ class ImplicitALSResidualLearner(ResidualLearner):
         except ImportError:
             raise ImportError(
                 "Implicit ALS requires the `implicit` library. "
-                "Install with: pip install 'probmc[baselines-industrial]'"
+                "Install with: pip install 'probmc[baselines]'"
             )
 
         self._model: Optional[AlternatingLeastSquares] = None

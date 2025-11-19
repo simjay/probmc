@@ -33,7 +33,7 @@ def get_large_scale_comparison(
     except ImportError:
         raise ImportError(
             "implicit library is required for scalability benchmark. "
-            "Install with: pip install probmc[baselines-industrial]"
+            "Install with: pip install probmc[baselines]"
         )
 
     # Default rank for all ProbMC variants

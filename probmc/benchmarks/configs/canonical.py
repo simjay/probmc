@@ -168,7 +168,7 @@ def get_canonical_benchmark(
                 "Warning: implicit library not available. "
                 "Skipping implicit ALS baseline."
             )
-            print("  Install with: pip install probmc[baselines-industrial]")
+            print("  Install with: pip install probmc[baselines]")
 
     # ProbMC variants (4 combinations)
     probmc_variants = [

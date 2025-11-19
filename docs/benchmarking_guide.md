@@ -262,11 +262,11 @@ print(result.comparison)
 
 **Canonical Benchmark (Large Datasets):**
 - For large datasets (1m, 10m, netflix), implicit ALS baseline is automatically included
-- Requires implicit library (install with `pip install probmc[baselines-industrial]` or `make install-industrial-deps`)
+- Requires implicit library (install with `pip install probmc[baselines]`)
 - Error message will be shown if missing (benchmark continues without implicit ALS)
 
 **All Optional Baselines:**
-- `pip install probmc[baselines-all]` installs all optional dependencies
+- `pip install probmc[baselines]` installs all optional dependencies
 
 ---
 

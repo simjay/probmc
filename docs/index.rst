@@ -44,7 +44,7 @@ The framework provides:
 .. note::
    For large datasets (1m, 10m, netflix), the canonical benchmark automatically
    includes the implicit ALS baseline for scalability comparison. Install
-   ``probmc[baselines-industrial]`` (or ``probmc[baselines-all]``) to enable
+   ``probmc[baselines]`` to enable
    this baseline.
 
 Quick Example

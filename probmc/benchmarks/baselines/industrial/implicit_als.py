@@ -1,7 +1,7 @@
 """
 Implicit ALS baseline - wrapper for the `implicit` library.
 
-Requires implicit: ``pip install 'probmc[baselines-industrial]'``
+Requires implicit: ``pip install 'probmc[baselines]'``
 """
 
 from __future__ import annotations
@@ -55,7 +55,7 @@ class ImplicitALSBaseline:
         if not IMPLICIT_AVAILABLE:
             raise ImportError(
                 "Implicit ALS requires the `implicit` library. "
-                "Install with: pip install 'probmc[baselines-industrial]'"
+                "Install with: pip install 'probmc[baselines]'"
             )
 
         self.config = _ImplicitALSConfig(

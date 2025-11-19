@@ -1,7 +1,7 @@
 # ProbMC Framework Makefile
 # Provides convenient commands for running, experimenting, and managing the framework
 
-.PHONY: help run clean install test format check download-data benchmark-poc benchmark-canonical benchmark-ablation benchmark-missingness paper-benchmark install-industrial-deps docs docs-strict view-docs
+.PHONY: help run clean install test format check download-data benchmark-poc benchmark-canonical benchmark-ablation benchmark-missingness paper-benchmark docs docs-strict view-docs
 
 # Default target
 help:
@@ -23,7 +23,6 @@ help:
 	@echo "  make benchmark-ablation     	- Component ablation study"
 	@echo "  make benchmark-missingness 	- Missingness pattern comparison"
 	@echo "  make paper-benchmark       	- Run full paper pipeline (all suites + post-processing)"
-	@echo "  make install-industrial-deps	- Install optional implicit dependencies"
 	@echo ""
 	@echo "Data Management:"
 	@echo "  make download-data 			- Download all datasets (MovieLens + Netflix)"
@@ -154,7 +153,3 @@ clean:
 	@find . -type f -name "*.pkl" -delete 2>/dev/null || true
 	@find . -type f -name "*.log" -delete 2>/dev/null || true
 	@echo "Cleanup completed"
-
-install-industrial-deps:
-	@echo "Installing industrial baseline dependencies (implicit)..."
-	pip install -e ".[baselines-industrial]"

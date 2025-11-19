@@ -53,7 +53,7 @@ def get_baseline_method(method: str, **kwargs):
         except ImportError as e:
             raise ImportError(
                 f"Implicit ALS requires implicit library. Install with:\n"
-                f"  pip install 'probmc[baselines-industrial]'\n"
+                f"  pip install 'probmc[baselines]'\n"
                 f"Original error: {e}"
             )
 
@@ -130,7 +130,7 @@ def print_baseline_availability():
     missing = [m for m, avail in availability.items() if not avail]
     if missing:
         print(f"\nMissing baselines: {', '.join(missing)}")
-        print("Install with: pip install probmc[baselines-all]")
+        print("Install with: pip install probmc[baselines]")
 
 
 if __name__ == "__main__":

@@ -19,81 +19,6 @@ ProbMC implements a two-layer approach to matrix completion:
    - **Thesis configuration**: Alternating Least Squares (ALS)
    - **Future extensions**: Probabilistic Matrix Factorization (PMF), Bayesian PMF (BPMF)
 
-### Key Features
-
-- ✅ **Uncertainty Quantification**: Provides variance estimates for all predictions
-- ✅ **Multiple Missingness Patterns**: MCAR, MAR, and MNAR support
-- ✅ **Flexible Architecture**: Mix and match structure/residual learners
-- ✅ **Model Persistence**: Save and load trained models
-- ✅ **CLI Interface**: Simple command-line interface for quick usage
-- ✅ **Comprehensive Benchmarking**: 944 benchmarks with 79.2% RMSE improvement over baselines
-- ✅ **Well-Tested**: 83 tests with 67% core coverage
-- ✅ **Thesis Baseline Ready**: Demonstrates strong results with linear regression + ALS while leaving room for richer learners
-- ✅ **Scalability Baselines**: Compare against implicit ALS for large datasets (automatically included in canonical benchmark for 1m+ datasets)
-
-## Architecture
-
-ProbMC is organized into three clean layers for academic paper development:
-
-### Layer 1: Experiments (Atomic Units)
-Run single experiments with standardized outputs:
-```python
-from probmc.experiments import Experiment
-
-exp = Experiment(
-    structure_method='linear',  # thesis baseline
-    residual_method='als',
-    dataset=(X, M),
-    settings={'rank': 10}
-)
-result = exp.run()
-# Output: metrics, performance, metadata
-```
-
-### Layer 2: Benchmarks (Collections)
-Compare multiple methods systematically:
-```python
-from probmc.benchmarks.configs import get_canonical_benchmark
-
-benchmark = get_canonical_benchmark(dataset=(X, M))
-result = benchmark.run()
-# Output: comparison DataFrame, statistics
-```
-
-### Layer 3: Paper (Publication Outputs)
-Generate paper-ready tables and figures:
-```python
-from probmc.paper import generate_results_table, generate_comparison_plot
-
-# LaTeX table
-latex = generate_results_table(result)
-
-# Publication figure
-generate_comparison_plot(result, save_path='figures/comparison.pdf')
-```
-
-### Hyperparameter Selection
-With the thesis configuration fixed to linear regression + ALS, the only knob is the latent rank. You can ask the canonical benchmark to run a small rank sweep (`optimize_probmc=True`) or evaluate a few candidates directly:
-```python
-from probmc.experiments import Experiment
-
-candidate_ranks = [5, 10, 15, 20]
-rmse_by_rank = {}
-
-for rank in candidate_ranks:
-    result = Experiment(
-        structure_method='linear',
-        residual_method='als',
-        dataset=(X, M),
-        settings={'rank': rank},
-        name=f'probmc-linear-als-r{rank}',
-    ).run()
-    rmse_by_rank[rank] = result.metrics['rmse']
-
-best_rank = min(rmse_by_rank, key=rmse_by_rank.get)
-print(f"Best rank: {best_rank} → RMSE={rmse_by_rank[best_rank]:.4f}")
-```
-
 ## Installation
 
 ### Basic Installation
@@ -112,19 +37,9 @@ pip install -e .
 For benchmarking against academic baselines:
 
 ```bash
-# Canonical baselines only (SoftImpute, etc.)
+# All baselines (SoftImpute, implicit ALS, etc.)
 pip install -e ".[baselines]"
-
-# Industrial baselines (Implicit ALS) - automatically included in canonical for large datasets
-pip install -e ".[baselines-industrial]"
-# or
-make install-industrial-deps
-
-# All baselines (for complete paper evaluation)
-pip install -e ".[baselines-all]"
 ```
-
-> **Note:** Industrial baselines (implicit ALS) are automatically included in canonical benchmark for large datasets (1m, 10m, netflix). Requires the `implicit` library via `pip install 'probmc[baselines-industrial]'`.
 
 ### Development Installation
 
@@ -135,7 +50,7 @@ Install with development and testing tools:
 pip install -e ".[dev]"
 
 # Install with dev dependencies and all baselines
-pip install -e ".[dev,baselines-all]"
+pip install -e ".[dev,baselines]"
 ```
 
 ### Requirements
@@ -158,7 +73,7 @@ pip install -e ".[dev,baselines-all]"
 | SVD | Canonical | scikit-learn | Included in core |
 | NMF | Canonical | scikit-learn | Included in core |
 | SoftImpute | Canonical | fancyimpute | `pip install -e ".[baselines]"` |
-| Implicit ALS | Industrial (via canonical) | implicit | `pip install -e ".[baselines-industrial]"` |
+| Implicit ALS | Industrial (via canonical) | implicit | `pip install -e ".[baselines]"` |
 
 **Note:** If a baseline is not installed, benchmarks will automatically skip it with a warning message.
 
@@ -183,7 +98,7 @@ make download-data
 
 | Suite        | Dataset         | Size  | Min Ratings | Notes                                   |
 |--------------|-----------------|-------|-------------|-----------------------------------------|
-| canonical    | MovieLens       | 100K  | 10          | Primary dataset for baseline comparison (includes implicit ALS for large datasets) |
+| canonical    | MovieLens       | 100K  | 10          | Primary dataset for baseline comparison |
 | ablation     | MovieLens       | 1M    | 20          | Component analysis on larger dataset    |
 | missingness  | Synthetic       | N/A   | N/A         | Missingness pattern robustness         |
 
@@ -272,7 +187,10 @@ make benchmarks
 make test
 
 # Build documentation
-make docs-build
+make docs
+
+# View documentations
+make view-docs
 
 # Clean temporary files
 make clean
@@ -295,22 +213,6 @@ X = f(U, V) + ΔX + ε
 Structured  Residual  Noise
 (Deterministic) (Probabilistic)
 ```
-
-### Thesis Baseline Configuration (Linear + ALS)
-
-- **Structure layer training data**
-  - Features: concatenate the latent user vector and item vector into `[U_i ; V_j]`
-  - Target: the observed entry `X_{ij}` for each `(i, j)` where the mask `M_{ij} = 1`
-  - Learner: scikit-learn linear regression fitted on all observed pairs
-- **Structure layer prediction**
-  - Enumerate every user–item pair, build `[U_i ; V_j]`, and apply the learned weights to produce `X_struct`
-- **Residual layer (ALS)**
-  - Input residuals: `ΔX = X - X_struct`
-  - Learns latent factors `(U_res, V_res)` that minimize reconstruction error with regularization
-  - Outputs personalized adjustments `X_residual = U_res V_res^T`
-- **Final reconstruction**: `X_pred = X_struct + X_residual`
-
-This simple pairing is the default for thesis experiments; richer learners remain implemented for future research swaps.
 
 ## Usage Examples
 
@@ -393,103 +295,6 @@ model.fit(X, M)
 X_pred, X_var = model.predict(X, M)
 ```
 
-## Academic Workflow
-
-### Complete Paper Benchmark Pipeline
-
-Run the complete benchmark workflow for your paper:
-
-```python
-from probmc.datasets import load_movielens
-from probmc.benchmarks.configs import get_canonical_benchmark
-from probmc.paper import generate_results_table, generate_comparison_plot
-
-# 1. Load dataset
-X, M = load_movielens('100k', min_ratings=10)
-
-# 2. Run benchmark with hyperparameter optimization
-benchmark = get_canonical_benchmark(
-    dataset=(X, M),
-    dataset_name='movielens_100k',
-    optimize_probmc=True,  # Find best ProbMC configuration
-    n_repeats=10
-)
-
-result = benchmark.run(save_results=True)
-
-# 3. Generate LaTeX table
-latex = generate_results_table(
-    result,
-    caption="Canonical baseline comparison",
-    label="tab:canonical"
-)
-
-with open('tables/canonical.tex', 'w') as f:
-    f.write(latex)
-
-# 4. Generate publication figure
-generate_comparison_plot(
-    result,
-    save_path='figures/canonical_comparison.pdf'
-)
-```
-
-### Ablation Studies
-
-Prove the necessity of ProbMC's two-layer design:
-
-```python
-from probmc.benchmarks.configs.ablation import get_quick_ablation_test
-from probmc.datasets import load_movielens
-
-X, M = load_movielens('100k')
-
-# Test full vs structure-only vs residual-only
-benchmark = get_quick_ablation_test(dataset=(X, M), n_repeats=2)
-result = benchmark.run(save_results=True)
-print(result.comparison)
-```
-
-**Via Makefile**: `make benchmark-ablation`
-**Via CLI**: `python -m probmc.cli benchmark ablation [--n-repeats 2]`
-
-### Missingness Pattern Comparison
-
-Test robustness to MCAR, MAR, MNAR patterns with baselines:
-
-```python
-from probmc.benchmarks.configs.missingness import get_quick_pattern_test
-
-# Compare ProbMC and baselines across MCAR, MAR, MNAR patterns
-benchmark = get_quick_pattern_test(n_repeats=2)
-result = benchmark.run(save_results=True)
-print(result.comparison)
-```
-
-**Via Makefile**: `make benchmark-missingness`
-**Via CLI**: `python -m probmc.cli benchmark missingness [--n-repeats 2]`
-
-**Output**: `results/benchmarks/missingness/<timestamp>/result.json`
-
-
-### Hyperparameter Search
-
-Ask the canonical benchmark to perform the built-in rank sweep:
-
-```python
-from probmc.benchmarks.configs import get_canonical_benchmark
-
-benchmark = get_canonical_benchmark(
-    dataset=(X, M),
-    dataset_name='movielens_100k',
-    optimize_probmc=True,
-)
-```
-
-The helper prints the RMSE for each candidate rank and wires the best configuration
-into the benchmark. For custom analyses you can reproduce the sweep manually using
-the loop shown earlier in the **Hyperparameter Selection** section.
-
 ### Quick Benchmark Commands
 
 ```bash
@@ -502,37 +307,10 @@ make benchmark-ablation
 # Run missingness pattern comparison
 make benchmark-missingness
 
-# Run canonical on large dataset (includes implicit ALS automatically)
+# Run canonical on large dataset
 python -m probmc.cli benchmark canonical --dataset 1m
 
 # Results saved to results/benchmarks/<type>/<timestamp>/result.json
-```
-
-### Paper Benchmark Workflow
-
-```bash
-python -m probmc.cli paper run \
-  --suites canonical,ablation,missingness \
-  --out results/paper_run \
-  --overwrite
-```
-
-- Checks optional dependencies (`implicit` for canonical on large datasets) before running.
-- Stores each suite’s outputs under `results/paper_run/run_<timestamp>/<suite>/`.
-- Produces a manifest JSON summarizing benchmarks and best-performing methods.
-
-```
-python scripts/postprocess_paper_results.py \
-  --manifest results/paper_run/run_<timestamp>/paper_benchmark_manifest.json \
-  --output-dir results/paper_run/summary \
-  --plot
-```
-
-```
-python scripts/generate_paper_tables.py \
-  --aggregated results/paper_run/summary/aggregated_comparisons.csv \
-  --summary results/paper_run/summary/probmc_vs_best.csv \
-  --output-dir results/paper_run/tables
 ```
 
 ## Custom Benchmarks
@@ -599,91 +377,6 @@ python -m pytest tests/core/test_model.py -v
 python -m pytest tests/integration/test_end_to_end.py -v
 ```
 
-### Test Coverage
-
-- 83 tests passing (5 skipped for network dependencies)
-- 67% coverage on core modules
-- 100% coverage on `core/utils.py`
-- Integration tests for end-to-end workflows
-
-## Project Structure
-
-```
-probmc/
-├── probmc/
-│   ├── core/          # Core model implementations
-│   │   ├── model.py       # Main ProbabilisticMatrixCompletion class
-│   │   ├── structured.py  # Structured pattern learners
-│   │   ├── residual.py    # Residual learners
-│   │   ├── utils.py       # Utility functions
-│   │   ├── loader.py      # Dataset loaders
-│   │   └── validator.py   # Cross-validation utilities
-│   │
-│   ├── datasets/      # Dataset generation and loading
-│   │   ├── synthetic.py   # Synthetic data generation
-│   │   ├── movielens.py   # MovieLens dataset
-│   │   ├── netflix.py     # Netflix Prize dataset
-│   │   └── missingness.py # Missingness pattern generation
-│   │
-│   ├── evaluation/    # Evaluation metrics and plotting
-│   │   ├── metrics.py     # Performance metrics (RMSE, MAE, etc.)
-│   │   └── plotting.py    # Visualization functions
-│   │
-│   ├── experiments/   # Atomic experiment units (Layer 1)
-│   │   └── experiment.py  # Experiment & BaselineExperiment classes
-│   │
-│   ├── benchmarks/    # Benchmark collections (Layer 2)
-│   │   ├── benchmark.py   # Core Benchmark class
-│   │   ├── configs/       # Predefined benchmarks
-│   │   ├── baselines/     # Baseline implementations
-│   │   └── sklearn_baselines.py # scikit-learn wrappers
-│   │
-│   ├── paper/         # Publication outputs (Layer 3)
-│   │   ├── tables.py      # LaTeX table generation
-│   │   ├── figures.py     # Publication-quality plots
-│   │   └── analysis.py    # Statistical analysis
-│   │
-│   └── cli.py         # Command-line interface
-│
-├── tests/             # Test suite (124 tests)
-│   ├── core/          # Core module tests
-│   ├── evaluation/    # Metrics tests
-│   └── integration/   # Integration tests
-│
-├── examples/          # Example scripts
-│   ├── basic_usage.py
-│   ├── advanced_usage.py
-│   ├── run_paper_benchmark.py      # Complete paper workflow
-│   └── hyperparameter_search.py    # Optimization examples
-│
-├── scripts/           # Utility scripts
-│   └── download_data.py  # Dataset downloader
-│
-├── data/              # Downloaded datasets (git-ignored)
-│   ├── movielens/     # MovieLens 100K/1M/10M
-│   └── netflix/       # Netflix Prize
-│
-├── results/           # Experiment/benchmark results (git-ignored)
-│   ├── experiments/
-│   ├── benchmarks/
-│   └── paper/
-│
-├── Makefile           # Automation commands
-└── pyproject.toml     # Project configuration
-```
-
-## Contributing
-
-We welcome contributions! Please follow these steps:
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Make your changes and add tests
-4. Run tests to ensure they pass (`make test`)
-5. Commit your changes (`git commit -m 'Add amazing feature'`)
-6. Push to the branch (`git push origin feature/amazing-feature`)
-7. Open a Pull Request
-
 ### Development Setup
 
 ```bash
@@ -702,8 +395,7 @@ pip install -e .
 make test
 
 # Check code style
-flake8 probmc/
-isort probmc/
+make check
 ```
 
 ## License
@@ -736,12 +428,3 @@ For detailed documentation, tutorials, and API reference:
 - **Documentation**: https://probmc.readthedocs.io (coming soon)
 - **Examples**: See `examples/` directory
 - **Tutorials**: See `docs/` directory
-
-## Support
-
-- **Issues**: [GitHub Issues](https://github.com/simjay/probmc/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/simjay/probmc/discussions)
-
----
-
-**Made with ❤️ by the ProbMC team**

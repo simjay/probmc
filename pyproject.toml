@@ -41,20 +41,10 @@ data = [
     "kagglehub==0.3.13",
 ]
 
-# Canonical baseline methods (academic foundations)
+# All baseline methods (academic foundations + industrial)
 baselines = [
     "fancyimpute==0.7.0",           # SoftImpute, IterativeSVD
-]
-
-# Industrial-scale frameworks
-baselines-industrial = [
     "implicit==0.7.2",               # Fast ALS for large-scale data
-]
-
-# All baselines combined (for full paper evaluation)
-baselines-all = [
-    "fancyimpute==0.7.0",
-    "implicit==0.7.2",
 ]
 
 dev = [
