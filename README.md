@@ -1,6 +1,6 @@
 # Probabilistic Matrix Completion (ProbMC)
 
-[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Tests](https://img.shields.io/badge/tests-83%20passing-brightgreen.svg)](tests/)
 [![Coverage](https://img.shields.io/badge/coverage-67%25-yellowgreen.svg)](htmlcov/)
@@ -12,11 +12,11 @@ A flexible Python framework for matrix completion that separates deterministic s
 ProbMC implements a two-layer approach to matrix completion:
 
 1. **Structured Pattern Learner**: Models deterministic relationships f(U_i, V_j) ≈ X_ij using regression techniques
-   - **Thesis configuration**: Linear regression on the concatenated latent feature vector `[U_i ; V_j]`
-   - **Future extensions**: LightGBM, XGBoost, Random Forest
+   - **Thesis configuration**: Linear regression on the concatenated latent feature vector `[U_i ; V_j]`, LightGBM, XGBoost
+   - **Future extensions**: Random Forest
 
 2. **Probabilistic Residual Learner**: Learns residuals ΔX = X - f(U,V) using probabilistic methods
-   - **Thesis configuration**: Alternating Least Squares (ALS)
+   - **Thesis configuration**: Alternating Least Squares (ALS), Singular Vector Decomposition (SVD)
    - **Future extensions**: Probabilistic Matrix Factorization (PMF), Bayesian PMF (BPMF)
 
 ## Installation
@@ -52,30 +52,6 @@ pip install -e ".[dev]"
 # Install with dev dependencies and all baselines
 pip install -e ".[dev,baselines]"
 ```
-
-### Requirements
-
-**Core:**
-- Python 3.11+
-- NumPy, SciPy, pandas
-- scikit-learn
-- LightGBM, XGBoost (for tree-based methods)
-
-**Optional Baselines:**
-- `fancyimpute==0.7.0` - For SoftImpute baseline
-- `implicit==0.7.2` - For implicit ALS baseline (automatically included in canonical for large datasets)
-
-**Baseline Availability:**
-
-| Baseline | Category | Package | Install Command |
-|----------|----------|---------|-----------------|
-| Mean Imputation | Canonical | scikit-learn | Included in core |
-| SVD | Canonical | scikit-learn | Included in core |
-| NMF | Canonical | scikit-learn | Included in core |
-| SoftImpute | Canonical | fancyimpute | `pip install -e ".[baselines]"` |
-| Implicit ALS | Industrial (via canonical) | implicit | `pip install -e ".[baselines]"` |
-
-**Note:** If a baseline is not installed, benchmarks will automatically skip it with a warning message.
 
 ### Download Datasets
 
