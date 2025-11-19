@@ -12,8 +12,8 @@ A flexible Python framework for matrix completion that separates deterministic s
 ProbMC implements a two-layer approach to matrix completion:
 
 1. **Structured Pattern Learner**: Models deterministic relationships f(U_i, V_j) ≈ X_ij using regression techniques
-   - **Thesis configuration**: Linear regression on the concatenated latent feature vector `[U_i ; V_j]`, LightGBM, XGBoost
-   - **Future extensions**: Random Forest
+   - **Thesis configuration**: Linear regression on the concatenated latent feature vector `[U_i ; V_j]`, LightGBM
+   - **Future extensions**: XGBoost, Random Forest
 
 2. **Probabilistic Residual Learner**: Learns residuals ΔX = X - f(U,V) using probabilistic methods
    - **Thesis configuration**: Alternating Least Squares (ALS), Singular Vector Decomposition (SVD)
