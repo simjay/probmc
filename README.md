@@ -39,6 +39,12 @@ For benchmarking against academic baselines:
 ```bash
 # All baselines (SoftImpute, implicit ALS, etc.)
 pip install -e ".[baselines]"
+
+# Or install specific baseline families:
+pip install -e ".[baselines-nuclear]"      # Nuclear-norm methods (SoftImpute)
+pip install -e ".[baselines-factorization]" # Factorization methods (ALS-MF)
+pip install -e ".[baselines-bias]"         # Bias-only methods (BaselineOnly)
+pip install -e ".[baselines-neighborhood]" # Neighborhood methods (kNN)
 ```
 
 ### Development Installation
@@ -74,7 +80,7 @@ make download-data
 
 | Suite        | Dataset         | Size  | Min Ratings | Notes                                   |
 |--------------|-----------------|-------|-------------|-----------------------------------------|
-| canonical    | MovieLens       | 100K  | 10          | Primary dataset for baseline comparison |
+| baseline     | MovieLens       | 100K  | 10          | Primary dataset for baseline comparison |
 | ablation     | MovieLens       | 1M    | 20          | Component analysis on larger dataset    |
 | missingness  | Synthetic       | N/A   | N/A         | Missingness pattern robustness         |
 
@@ -87,17 +93,18 @@ See `probmc/config/benchmark_datasets.py` to adjust dataset selections centrally
 The simplest way to use ProbMC:
 
 ```bash
-# Run with demo data
-python -m probmc --demo
+# Fill missing values in a matrix
+probmc fill data.csv --output filled.csv
 
-# Run with your own data
-python -m probmc -d your_data.csv
+# Get variance estimates for missing values
+probmc get-variance data.csv --mask mask.csv --output variance.npy
 
-# Save the trained model
-python -m probmc -d your_data.csv -m model.pkl
+# Run a benchmark
+probmc benchmark baseline --dataset 100k
 
-# Use specific methods and rank
-python -m probmc -d data.csv --structure-method linear --residual-method als --rank 5
+# Use make commands for convenience
+make run DATASET=data.csv OPERATION=fill
+make benchmark TYPE=baseline
 ```
 
 ### Python API
@@ -130,13 +137,14 @@ model = ProbabilisticMatrixCompletion(
     random_state=42
 )
 
-model.fit(X_masked, M)
+# Fit model with uncertainty quantification enabled
+model.fit(X_masked, M, fit_variance=True)
 
-# Get predictions and uncertainty
-X_pred, X_var = model.predict(X_masked, M)
+# Get predictions and uncertainty (variance quantifies uncertainty)
+X_pred, X_var = model.predict_with_variance(X_masked, M)
 
 # Evaluate performance on missing entries
-from probmc.evaluation.metrics import compute_rmse, compute_mae
+from probmc.core.metrics import compute_rmse, compute_mae
 
 missing_mask = M == 0
 rmse = compute_rmse(X_true, X_pred, missing_mask)
@@ -150,26 +158,26 @@ print(f"Mean Variance: {np.mean(X_var[missing_mask]):.4f}")
 ### Makefile Commands
 
 ```bash
-# Run demo
-make demo
+# Single-file operations
+make run DATASET=data.csv OPERATION=fill
+make run DATASET=data.csv OPERATION=get-variance
 
-# Run experiment suite
-make experiments
+# Run benchmarks
+make benchmark TYPE=baseline
+make benchmark TYPE=all
 
-# Run benchmark suite
-make benchmarks
+# Paper resources
+make paper COMMAND=run SUITES=baseline,ablation
+make paper COMMAND=postprocess MANIFEST=path/to/manifest.json
+make paper COMMAND=tables AGGREGATED=path/to/aggregated.csv SUMMARY=path/to/summary.csv
 
-# Run tests
-make test
-
-# Build documentation
-make docs
-
-# View documentations
-make view-docs
-
-# Clean temporary files
-make clean
+# Development
+make test          # Run unit tests
+make format        # Format code
+make check         # Check code style
+make docs          # Build documentation
+make view-docs     # View documentation
+make clean         # Clean temporary files
 ```
 
 ## Core Components
@@ -222,17 +230,68 @@ model = ProbabilisticMatrixCompletion(
 )
 ```
 
+### Uncertainty Quantification
+
+ProbMC provides built-in uncertainty quantification through variance estimation. **Variance quantifies uncertainty** - higher variance means more uncertainty about the prediction.
+
+```python
+# Fit model with uncertainty quantification enabled
+model = ProbabilisticMatrixCompletion(
+    structure_method='linear',
+    residual_method='als',
+    rank=10
+)
+
+# Enable uncertainty quantification by setting fit_variance=True
+model.fit(X_masked, M, fit_variance=True)
+
+# Get predictions with uncertainty (variance)
+X_pred, X_var = model.predict_with_variance(X_masked, M)
+
+# Get confidence intervals
+lower, upper = model.get_confidence_interval(X_masked, M, confidence_level=0.95)
+
+# Interpret uncertainty
+std_dev = np.sqrt(X_var)  # Standard deviation (also measures uncertainty)
+print(f"Mean uncertainty (std dev): {np.mean(std_dev[M == 0]):.4f}")
+```
+
+**Key Points:**
+- **Variance = Uncertainty**: In ProbMC, variance directly quantifies prediction uncertainty
+- **Two-step process**: `fit()` trains the mean model, `fit_variance=True` also trains the variance model
+- **Confidence intervals**: Use `get_confidence_interval()` to get uncertainty bounds
+
+**Via CLI:**
+```bash
+# Quantify uncertainty for a dataset
+probmc uncertainty quantify \
+    --data data.npy \
+    --mask mask.npy \
+    --output results/uncertainty/ \
+    --structure linear \
+    --residual als \
+    --rank 10
+
+# Get confidence intervals from a saved model
+probmc uncertainty intervals \
+    --data data.npy \
+    --mask mask.npy \
+    --model model.pkl \
+    --confidence 0.95 \
+    --output intervals.npy
+```
+
 ### Model Persistence
 
 ```python
-# Train and save model
-model.fit(X_masked, M)
+# Train and save model (with uncertainty quantification)
+model.fit(X_masked, M, fit_variance=True)
 model.save('trained_model.pkl')
 
 # Load and use model
 from probmc.core.model import ProbabilisticMatrixCompletion
 loaded_model = ProbabilisticMatrixCompletion.load('trained_model.pkl')
-X_pred, X_var = loaded_model.predict(X_new, M_new)
+X_pred, X_var = loaded_model.predict_with_variance(X_new, M_new)
 ```
 
 ### Working with Different Missingness Patterns
@@ -276,19 +335,43 @@ X_pred, X_var = model.predict(X, M)
 ### Quick Benchmark Commands
 
 ```bash
-# Run canonical baseline comparison (~10 min)
-make benchmark-canonical
+# Run a specific benchmark type
+make benchmark TYPE=baseline
+make benchmark TYPE=ablation
+make benchmark TYPE=missingness
+make benchmark TYPE=uq_ablation
+make benchmark TYPE=uq_missingness
 
-# Run ablation study on MovieLens 1M
-make benchmark-ablation
+# Run all benchmarks
+make benchmark TYPE=all
 
-# Run missingness pattern comparison
-make benchmark-missingness
+# Run with custom dataset and repeats
+make benchmark TYPE=baseline DATASET=1m N_REPEATS=5
 
-# Run canonical on large dataset
-python -m probmc.cli benchmark canonical --dataset 1m
+# Or use CLI directly
+probmc benchmark baseline --dataset 100k
+probmc benchmark ablation --dataset 1m --n-repeats 3
 
-# Results saved to results/benchmarks/<type>/<timestamp>/result.json
+# Results saved to results/benchmarks/<type>/<semantic_name>_<timestamp>/
+#   - comparison.csv (always)
+#   - metadata.json (always)
+#   - raw_results.json (only with --save-raw flag)
+```
+
+### Single-File Operations
+
+```bash
+# Fill missing values in a matrix
+probmc fill data.csv --output filled.csv
+probmc fill data.npy --mask mask.npy --output filled.npy
+
+# Get variance estimates
+probmc get-variance data.csv --output variance.npy
+probmc get-variance data.npy --mask mask.npy --model model.pkl --output variance.npy
+
+# Use make for convenience
+make run DATASET=data.csv OPERATION=fill
+make run DATASET=data.csv OPERATION=get-variance OUTPUT=variance.npy
 ```
 
 ## Custom Benchmarks
@@ -318,7 +401,7 @@ See `docs/benchmarking_guide.md` for more examples.
 ## Evaluation Metrics
 
 ```python
-from probmc.evaluation.metrics import (
+from probmc.core.metrics import (
     compute_rmse,
     compute_mae,
     compute_nll,
@@ -328,7 +411,7 @@ from probmc.evaluation.metrics import (
 )
 
 # Compute all metrics
-from probmc.evaluation.metrics import compute_all_metrics
+from probmc.core.metrics import compute_all_metrics
 
 metrics = compute_all_metrics(X_true, X_pred, X_var, M, missing_mask)
 print(metrics)

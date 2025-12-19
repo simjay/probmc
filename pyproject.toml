@@ -41,10 +41,33 @@ data = [
     "kagglehub==0.3.13",
 ]
 
-# All baseline methods (academic foundations + industrial)
+# Baseline families (can install separately)
+baselines-nuclear = [
+    "fancyimpute==0.7.0",  # SoftImpute, IterativeSVD
+]
+
+baselines-factorization = [
+    "implicit==0.7.2",  # ALS-MF
+]
+
+baselines-bias = [
+    "surprise==1.1.3",  # BaselineOnly (global + user + item bias)
+]
+
+baselines-neighborhood = [
+    "surprise==1.1.3",  # KNNBasic, KNNBaseline (user-kNN, item-kNN)
+]
+
+baselines-debiased = [
+    # Note: IPS-weighted MF may need manual install
+    # Add here if PyPI package becomes available
+]
+
+# All baselines (meta-dependency)
 baselines = [
-    "fancyimpute==0.7.0",           # SoftImpute, IterativeSVD
-    "implicit==0.7.2",               # Fast ALS for large-scale data
+    "fancyimpute==0.7.0",
+    "implicit==0.7.2",
+    "surprise==1.1.3",
 ]
 
 dev = [

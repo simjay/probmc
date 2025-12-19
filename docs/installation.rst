@@ -21,6 +21,22 @@ Clone the repository and install in development mode:
     cd probmc
     pip install -e .
 
+Installation with Baseline Methods
+-----------------------------------
+
+For benchmarking against academic baselines:
+
+.. code-block:: bash
+
+    # All baselines (SoftImpute, implicit ALS, etc.)
+    pip install -e ".[baselines]"
+
+    # Or install specific baseline families:
+    pip install -e ".[baselines-nuclear]"      # Nuclear-norm methods (SoftImpute)
+    pip install -e ".[baselines-factorization]" # Factorization methods (ALS-MF)
+    pip install -e ".[baselines-bias]"         # Bias-only methods (BaselineOnly)
+    pip install -e ".[baselines-neighborhood]" # Neighborhood methods (kNN)
+
 Development Installation
 ------------------------
 
@@ -29,6 +45,9 @@ For development, install with all development dependencies:
 .. code-block:: bash
 
     pip install -e ".[dev]"
+
+    # Or with baselines:
+    pip install -e ".[dev,baselines]"
 
 This includes:
 - Testing tools (pytest, pytest-cov)
