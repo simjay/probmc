@@ -1,28 +1,23 @@
 """
-Dataset generation for ProbMC experiments and benchmarks.
+Dataset loaders for ProbMC experiments and benchmarks.
 """
 
-from probmc.datasets.missingness import (
-    create_mcar_mask,
-    create_mar_mask,
-    create_mnar_mask,
-    apply_mask,
-    get_observed_indices,
-    validate_mask,
-)
-from probmc.datasets.synthetic import generate_synthetic_data
+from probmc.datasets.coat import load_coat, load_coat_combined
 from probmc.datasets.movielens import load_movielens
-from probmc.datasets.netflix import load_netflix, load_netflix_sample
+from probmc.datasets.synthetic import (
+    apply_missingness_pattern,
+    generate_synthetic_data,
+    generate_synthetic_matrix,
+)
+from probmc.datasets.yahoo_r3 import load_yahoo_r3, load_yahoo_r3_train_test
 
 __all__ = [
-    "create_mcar_mask",
-    "create_mar_mask",
-    "create_mnar_mask",
-    "apply_mask",
-    "get_observed_indices",
-    "validate_mask",
-    "generate_synthetic_data",
     "load_movielens",
-    "load_netflix",
-    "load_netflix_sample",
+    "load_coat",
+    "load_coat_combined",
+    "load_yahoo_r3",
+    "load_yahoo_r3_train_test",
+    "generate_synthetic_data",
+    "apply_missingness_pattern",
+    "generate_synthetic_matrix",
 ]

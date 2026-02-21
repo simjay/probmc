@@ -1,0 +1,1 @@
+"""Latent factor model baselines."""

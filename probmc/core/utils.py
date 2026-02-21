@@ -8,43 +8,35 @@ import numpy as np
 from scipy.sparse import csr_matrix
 from sklearn.decomposition import TruncatedSVD  # type: ignore
 
-from probmc.datasets.missingness import get_observed_indices, validate_mask
-
 
 def normalize_matrix(
-    X: np.ndarray, method: str = "standard"
+    X: np.ndarray,
+    M: Optional[np.ndarray] = None,
 ) -> Tuple[np.ndarray, Dict[str, Any]]:
     """
-    Normalize matrix using specified method.
+    Normalize matrix using standard (zero-mean, unit-variance) normalization.
+
+    When *M* is provided, mean and std are computed only from observed
+    entries ``X[M == 1]``, preventing test-data leakage in MNAR setups
+    where *X* may contain values at both train and test positions.
 
     Args:
         X: Input matrix
-        method: Normalization method ('standard', 'minmax', 'robust')
+        M: Optional binary mask (1 = observed). If provided, statistics
+           are computed from observed entries only.
 
     Returns:
         Normalized matrix and normalization parameters
     """
-    if method == "standard":
-        mean = np.nanmean(X)
-        std = np.nanstd(X)
-        X_norm = (X - mean) / (std + 1e-8)
-        params = {"mean": mean, "std": std, "method": method}
-
-    elif method == "minmax":
-        min_val = np.nanmin(X)
-        max_val = np.nanmax(X)
-        X_norm = (X - min_val) / (max_val - min_val + 1e-8)
-        params = {"min": min_val, "max": max_val, "method": method}
-
-    elif method == "robust":
-        median = np.nanmedian(X)
-        mad = np.nanmedian(np.abs(X - median))
-        X_norm = (X - median) / (mad + 1e-8)
-        params = {"median": median, "mad": mad, "method": method}
-
+    if M is not None:
+        values = X[M == 1]
     else:
-        raise ValueError(f"Unknown normalization method: {method}")
-
+        finite = np.isfinite(X)
+        values = X[finite] if not np.all(finite) else X.ravel()
+    mean = float(np.mean(values))
+    std = float(np.std(values))
+    X_norm = (X - mean) / (std + 1e-8)
+    params = {"mean": mean, "std": std}
     return X_norm, params
 
 
@@ -59,16 +51,7 @@ def denormalize_matrix(X_norm: np.ndarray, params: Dict[str, Any]) -> np.ndarray
     Returns:
         Denormalized matrix
     """
-    method = params["method"]
-
-    if method == "standard":
-        return X_norm * params["std"] + params["mean"]
-    elif method == "minmax":
-        return X_norm * (params["max"] - params["min"]) + params["min"]
-    elif method == "robust":
-        return X_norm * params["mad"] + params["median"]
-    else:
-        raise ValueError(f"Unknown normalization method: {method}")
+    return X_norm * params["std"] + params["mean"]
 
 
 def validate_inputs(X: np.ndarray, M: np.ndarray) -> None:
@@ -83,7 +66,9 @@ def validate_inputs(X: np.ndarray, M: np.ndarray) -> None:
         ValueError: If inputs are invalid
     """
     validate_matrix(X)
-    validate_mask(M)
+
+    if not np.all((M == 0) | (M == 1)):
+        raise ValueError("Mask must be binary (0 or 1)")
 
     if X.shape != M.shape:
         raise ValueError(f"Shape mismatch: X {X.shape} vs M {M.shape}")
@@ -104,24 +89,6 @@ def validate_matrix(X: np.ndarray) -> None:
 
     if X.ndim != 2:
         raise ValueError("Matrix must be 2-dimensional")
-
-
-def check_compatibility(X: np.ndarray, M: np.ndarray) -> None:
-    """
-    Check compatibility between matrix and mask.
-
-    Args:
-        X: Input matrix
-        M: Binary mask
-
-    Raises:
-        ValueError: If matrix and mask are incompatible
-    """
-    if X.shape != M.shape:
-        raise ValueError(f"Shape mismatch: X {X.shape} vs M {M.shape}")
-
-    if X.size == 0 or M.size == 0:
-        raise ValueError("Matrix and mask cannot be empty")
 
 
 def initialize_latent_factors(
@@ -152,7 +119,7 @@ def initialize_latent_factors(
     # may be explored separately
     try:
         # Create sparse matrix from observed entries
-        row_idx, col_idx = get_observed_indices(M)
+        row_idx, col_idx = np.where(M == 1)
         if len(row_idx) > 0:
             X_obs = X[row_idx, col_idx]
 
@@ -174,3 +141,18 @@ def initialize_latent_factors(
         V = np.random.randn(n_cols, rank) * 0.1
 
     return U, V
+
+
+def build_residual_params(residual_method: str, rank: int = 10, **extra: Any) -> Dict[str, Dict[str, Any]]:
+    """
+    Build residual_params dict for ProbMC model.
+
+    Args:
+        residual_method: Name of residual method (e.g., 'iterative_svd', 'sgd')
+        rank: Rank for the residual method
+        **extra: Additional method-specific parameters (e.g., lr, max_iter for SGD)
+
+    Returns:
+        Dictionary structured as {method: {params}} for residual_params
+    """
+    return {residual_method: {"rank": rank, **extra}}

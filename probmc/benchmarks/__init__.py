@@ -1,25 +1,27 @@
 """
-Benchmark module for academic evaluation.
+Benchmarks package for ProbMC.
 
-This module provides tools for running and comparing matrix completion methods
-through the Benchmark class, which orchestrates multiple experiments.
+Provides Benchmark, BenchmarkResult, Experiment, and ExperimentResult classes.
+
+Baselines are organised by category under ``baselines/``:
+  - bias/          (global_mean, bias_only)
+  - latent_factor/ (biased_mf, als, nmf)
+  - neighborhood/  (item_knn, user_knn)
+  - nuclear/       (softimpute)
+  - neural/        (neumf)
+  - probabilistic/ (pmf, bpmf)
+
+Use the baseline registry (``baselines.registry``) to discover and
+instantiate baselines by name.
 """
 
 from probmc.benchmarks.benchmark import Benchmark, BenchmarkResult
-from probmc.benchmarks.registry import (
-    BenchmarkRegistry,
-    BenchmarkType,
-    get_registry,
-    load_dataset_for_benchmark,
-    run_benchmark,
-)
+from probmc.experiments import Experiment, ExperimentResult
 
 __all__ = [
     "Benchmark",
     "BenchmarkResult",
-    "BenchmarkRegistry",
-    "BenchmarkType",
-    "get_registry",
-    "load_dataset_for_benchmark",
-    "run_benchmark",
+    "Experiment",
+    "ExperimentResult",
 ]
+

@@ -1,18 +1,20 @@
 """
 Experiment package for probabilistic matrix completion.
 
-This package provides the core experiment wrappers used throughout
-the thesis benchmarks.
+Provides Experiment (alias for AccuracyExperiment), UQExperiment, and ExperimentResult.
+probmc.benchmarks imports Experiment for benchmark execution.
 """
 
-from probmc.experiments.experiment import (
-    Experiment,
-    ExperimentResult,
-    BaselineExperiment,
-)
+from probmc.experiments.base import BaseExperiment, ExperimentResult
+from probmc.experiments.accuracy import AccuracyExperiment
+from probmc.experiments.uq import UQExperiment
+
+Experiment = AccuracyExperiment  # backward compatibility
 
 __all__ = [
+    "AccuracyExperiment",
+    "BaseExperiment",
     "Experiment",
     "ExperimentResult",
-    "BaselineExperiment",
+    "UQExperiment",
 ]

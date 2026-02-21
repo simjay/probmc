@@ -2,7 +2,7 @@
 Train/test splitting utilities for matrix completion.
 """
 
-from typing import Tuple
+from typing import List, Tuple
 
 import numpy as np
 
@@ -51,3 +51,54 @@ def split_train_test(
     train_mask[test_rows, test_cols] = 0
 
     return train_mask, test_mask
+
+
+def split_k_folds(
+    M: np.ndarray, k: int = 5, random_state: int = 42
+) -> List[Tuple[np.ndarray, np.ndarray]]:
+    """
+    Split observed entries into k folds for cross-validation.
+
+    Each observed entry appears in exactly one validation fold.
+
+    Args:
+        M: Binary mask (1 = observed, 0 = missing)
+        k: Number of folds
+        random_state: Seed for reproducibility
+
+    Returns:
+        List of (train_mask, val_mask) tuples, one per fold.
+    """
+    if k < 2:
+        raise ValueError(f"k must be >= 2, got {k}")
+
+    observed_indices = np.where(M == 1)
+    n_observed = len(observed_indices[0])
+    if n_observed == 0:
+        raise ValueError("Mask M has no observed entries (all zeros)")
+    if n_observed < k:
+        raise ValueError(
+            f"Need at least k={k} observed entries, got {n_observed}"
+        )
+
+    indices = np.arange(n_observed)
+    rng = np.random.RandomState(random_state)
+    rng.shuffle(indices)
+
+    fold_assignments = np.array_split(indices, k)
+
+    folds: List[Tuple[np.ndarray, np.ndarray]] = []
+    for fold_idx in range(k):
+        val_indices = fold_assignments[fold_idx]
+        val_rows = observed_indices[0][val_indices]
+        val_cols = observed_indices[1][val_indices]
+
+        val_mask = np.zeros_like(M)
+        val_mask[val_rows, val_cols] = 1
+
+        train_mask = M.copy()
+        train_mask[val_rows, val_cols] = 0
+
+        folds.append((train_mask, val_mask))
+
+    return folds

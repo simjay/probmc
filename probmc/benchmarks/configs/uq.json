@@ -1,0 +1,119 @@
+{
+  "baselines": {
+    "pmf": {"rank": 10, "max_iter": 300, "learning_rate": 0.005, "lambda_reg": 0.01},
+    "bpmf": {"rank": 10, "burnin": 50, "nsamples": 50}
+  },
+  "probmc": [
+    {
+      "structure": "linear",
+      "residual": "iterative_svd",
+      "rank": 10,
+      "normalize": true,
+      "estimate_variance": true,
+      "cv": false,
+      "max_iter": 50,
+      "closed_form": true
+    },
+    {
+      "structure": "linear",
+      "residual": "iterative_svd",
+      "rank": 10,
+      "normalize": true,
+      "estimate_variance": true,
+      "cv": true,
+      "max_iter": 50,
+      "closed_form": true
+    },
+    {
+      "structure": "als",
+      "residual": "iterative_svd",
+      "rank": 10,
+      "normalize": true,
+      "estimate_variance": true,
+      "cv": false,
+      "max_iter": 50,
+      "n_iter": 15,
+      "lambda_reg": 0.1
+    },
+    {
+      "structure": "als",
+      "residual": "iterative_svd",
+      "rank": 10,
+      "normalize": true,
+      "estimate_variance": true,
+      "cv": true,
+      "max_iter": 50,
+      "n_iter": 15,
+      "lambda_reg": 0.1
+    },
+    {
+      "structure": "linear",
+      "residual": "sgd",
+      "rank": 10,
+      "normalize": true,
+      "estimate_variance": true,
+      "cv": false,
+      "max_iter": 100,
+      "lr": 0.01,
+      "closed_form": true
+    },
+    {
+      "structure": "linear",
+      "residual": "sgd",
+      "rank": 10,
+      "normalize": true,
+      "estimate_variance": true,
+      "cv": true,
+      "max_iter": 100,
+      "lr": 0.01,
+      "closed_form": true
+    },
+    {
+      "structure": "als",
+      "residual": "sgd",
+      "rank": 10,
+      "normalize": true,
+      "estimate_variance": true,
+      "cv": false,
+      "max_iter": 100,
+      "lr": 0.01,
+      "n_iter": 15,
+      "lambda_reg": 0.1
+    },
+    {
+      "structure": "als",
+      "residual": "sgd",
+      "rank": 10,
+      "normalize": true,
+      "estimate_variance": true,
+      "cv": true,
+      "max_iter": 100,
+      "lr": 0.01,
+      "n_iter": 15,
+      "lambda_reg": 0.1
+    }
+  ],
+  "benchmarks": {
+    "uq_movielens": {
+      "suite": "uq",
+      "dataset": {"type": "movielens", "name": "1m"},
+      "eval_type": "uncertainty",
+      "baseline_methods": ["pmf", "bpmf"],
+      "estimate_variance": true
+    },
+    "uq_coat": {
+      "suite": "uq",
+      "dataset": {"type": "coat"},
+      "eval_type": "uncertainty",
+      "baseline_methods": ["pmf", "bpmf"],
+      "estimate_variance": true
+    },
+    "uq_yahoo_r3": {
+      "suite": "uq",
+      "dataset": {"type": "yahoo_r3", "split": "combined"},
+      "eval_type": "uncertainty",
+      "baseline_methods": ["pmf", "bpmf"],
+      "estimate_variance": true
+    }
+  }
+}

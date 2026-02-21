@@ -23,7 +23,6 @@ except ImportError:  # pragma: no cover - optional dependency
 class SuiteSummary:
     suite: str
     comparison_path: Path
-    metadata_path: Optional[Path] = None
 
 
 def load_comparison_table(summary: SuiteSummary) -> pd.DataFrame:
@@ -38,7 +37,7 @@ def aggregate_summaries(summaries: List[SuiteSummary]) -> pd.DataFrame:
 
 
 def _load_raw_metrics_from_result(path: Path) -> Tuple[List[Dict], List[str]]:
-    """Load raw metrics from result.json file."""
+    """Load raw metrics from result.json (written by benchmark --save-raw)."""
     with open(path, "r") as f:
         payload = json.load(f)
     results = payload.get("results", [])
@@ -119,7 +118,7 @@ def compute_probmc_deltas(
     return pd.DataFrame(rows)
 
 
-def compute_confidence_intervals(
+def compute_metric_confidence_intervals(
     raw_df: pd.DataFrame, alpha: float = 0.05
 ) -> pd.DataFrame:
     if raw_df.empty:
@@ -145,6 +144,41 @@ def compute_confidence_intervals(
                 "mean": mean,
                 "ci_lower": mean - margin,
                 "ci_upper": mean + margin,
+                "n": n,
+            }
+        )
+    return pd.DataFrame(records)
+
+
+def compute_confidence_intervals_bootstrap(
+    raw_df: pd.DataFrame,
+    alpha: float = 0.05,
+    n_bootstrap: int = 2000,
+    random_state: Optional[int] = None,
+) -> pd.DataFrame:
+    """Bootstrap CIs for per (suite, method, metric) groups. Same schema as compute_metric_confidence_intervals."""
+    from probmc.core.metrics import bootstrap_ci
+
+    if raw_df.empty:
+        return pd.DataFrame()
+    records = []
+    for (suite, method, metric), group in raw_df.groupby(["suite", "method", "metric"]):
+        values = group["value"].to_numpy()
+        n = values.size
+        if n == 0:
+            continue
+        mean = float(np.mean(values))
+        ci_lo, ci_hi = bootstrap_ci(
+            values, alpha=alpha, n_bootstrap=n_bootstrap, random_state=random_state
+        )
+        records.append(
+            {
+                "suite": suite,
+                "method": method,
+                "metric": metric,
+                "mean": mean,
+                "ci_lower": ci_lo,
+                "ci_upper": ci_hi,
                 "n": n,
             }
         )
@@ -187,13 +221,6 @@ def compute_statistical_tests(
                     }
                 )
     return pd.DataFrame(rows)
-
-
-def filter_metrics(df: pd.DataFrame, metrics: Iterable[str]) -> pd.DataFrame:
-    metrics = set(metrics)
-    if not metrics or df.empty or "metric" not in df.columns:
-        return df
-    return df[df["metric"].isin(metrics)].copy()
 
 
 def save_outputs(

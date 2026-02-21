@@ -9,8 +9,8 @@ import numpy as np
 import pandas as pd
 
 
-def download_movielens(
-    size: Literal["100k", "1m", "10m"] = "100k", data_dir: Optional[str] = None
+def locate_movielens(
+    size: Literal["100k", "1m", "10m", "20m"] = "100k", data_dir: Optional[str] = None
 ) -> str:
     """
     Locate MovieLens dataset in data directory.
@@ -34,14 +34,15 @@ def download_movielens(
 
     data_dir_path = Path(data_dir)
 
-    if size not in ["100k", "1m", "10m"]:
-        raise ValueError(f"Unknown size: {size}. Available: ['100k', '1m', '10m']")
+    if size not in ["100k", "1m", "10m", "20m"]:
+        raise ValueError(f"Unknown size: {size}. Available: ['100k', '1m', '10m', '20m']")
 
     # Map size parameter to actual directory names
     size_to_dir = {
         "100k": "ml-latest-small",  # MovieLens 100K is actually named ml-latest-small
         "1m": "ml-1m",
         "10m": "ml-10M100K",  # MovieLens 10M is actually named ml-10M100K
+        "20m": "ml-20m",  # MovieLens 20M
     }
     extract_dir = data_dir_path / size_to_dir[size]
 
@@ -59,7 +60,7 @@ def download_movielens(
 
 
 def load_movielens(
-    size: Literal["100k", "1m", "10m"] = "100k",
+    size: Literal["100k", "1m", "10m", "20m"] = "100k",
     min_ratings: int = 10,
     data_dir: Optional[str] = None,
 ) -> Tuple[np.ndarray, np.ndarray]:
@@ -75,26 +76,27 @@ def load_movielens(
         Tuple of (X, M) where X is the ratings matrix and M is the mask
     """
     # Download data if needed
-    data_path = download_movielens(size, data_dir)
+    data_path = locate_movielens(size, data_dir)
 
     # Load ratings
     # data_path is already the extracted directory (e.g., data/movielens/ml-1m)
     if size == "100k":
         ratings_file = Path(data_path) / "ratings.csv"
-    elif size == "1m":
+    elif size in ["1m", "10m"]:
         ratings_file = Path(data_path) / "ratings.dat"
-    else:  # 10m
-        ratings_file = Path(data_path) / "ratings.dat"
+    else:  # 20m
+        ratings_file = Path(data_path) / "ratings.csv"
 
     if not ratings_file.exists():
         raise FileNotFoundError(f"Ratings file not found: {ratings_file}")
 
     # Read ratings
-    if size == "100k":
+    if size == "100k" or size == "20m":
+        # 100k and 20m use CSV format
         df = pd.read_csv(ratings_file)
         user_col, item_col, rating_col = "userId", "movieId", "rating"
     else:
-        # 1m and 10m use different format
+        # 1m and 10m use :: separator format
         df = pd.read_csv(
             ratings_file,
             sep="::",

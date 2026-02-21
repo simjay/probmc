@@ -1,0 +1,142 @@
+{
+  "baselines": {
+    "global_mean": {},
+    "bias_only": {},
+    "biased_mf": {"n_factors": 10, "n_epochs": 20},
+    "als": {"rank": 10, "max_iter": 15, "reg": 0.01},
+    "nmf": {"n_factors": 10, "n_epochs": 50},
+    "item_knn": {"k": 40},
+    "user_knn": {"k": 40},
+    "softimpute": {"rank": 10, "max_iters": 100},
+    "neumf": {"num_factors": 8, "layers": [32, 16, 8], "epochs": 10},
+    "pmf": {"rank": 20, "max_iter": 300, "learning_rate": 0.005, "lambda_reg": 0.01},
+    "bpmf": {"rank": 10, "burnin": 50, "nsamples": 50}
+  },
+  "probmc": [
+    {
+      "structure": "linear",
+      "residual": "iterative_svd",
+      "rank": 10,
+      "normalize": true,
+      "estimate_variance": false,
+      "max_iter": 20,
+      "closed_form": true
+    },
+    {
+      "structure": "als",
+      "residual": "iterative_svd",
+      "rank": 10,
+      "normalize": true,
+      "estimate_variance": false,
+      "max_iter": 20,
+      "n_iter": 15,
+      "lambda_reg": 0.1
+    },
+    {
+      "structure": "linear",
+      "residual": "sgd",
+      "rank": 10,
+      "normalize": true,
+      "estimate_variance": false,
+      "max_iter": 50,
+      "lr": 0.01,
+      "closed_form": true
+    },
+    {
+      "structure": "als",
+      "residual": "sgd",
+      "rank": 10,
+      "normalize": true,
+      "estimate_variance": false,
+      "max_iter": 50,
+      "lr": 0.01,
+      "n_iter": 15,
+      "lambda_reg": 0.1
+    }
+  ],
+  "benchmarks": {
+    "missingness_mcar_movielens": {
+      "suite": "missingness",
+      "dataset": {"type": "movielens", "name": "1m"},
+      "baseline_methods": ["global_mean", "bias_only", "biased_mf", "als", "nmf", "item_knn", "user_knn", "softimpute", "neumf", "pmf", "bpmf"],
+      "missingness_type": "mcar"
+    },
+    "missingness_mar_movielens": {
+      "suite": "missingness",
+      "dataset": {"type": "movielens", "name": "1m"},
+      "baseline_methods": ["global_mean", "bias_only", "biased_mf", "als", "nmf", "item_knn", "user_knn", "softimpute", "neumf", "pmf", "bpmf"],
+      "missingness_type": "mar",
+      "mar_target_missing_ratio": 0.3,
+      "test_ratio": 0.2
+    },
+    "missingness_mnar_coat": {
+      "suite": "missingness",
+      "dataset": {"type": "coat"},
+      "baseline_methods": ["global_mean", "bias_only", "biased_mf", "als", "nmf", "item_knn", "user_knn", "softimpute", "neumf", "pmf", "bpmf"],
+      "missingness_type": "mnar"
+    },
+    "missingness_mnar_yahoo_r3": {
+      "suite": "missingness",
+      "dataset": {"type": "yahoo_r3", "split": "combined"},
+      "baseline_methods": ["global_mean", "bias_only", "biased_mf", "als", "nmf", "item_knn", "user_knn", "softimpute", "neumf", "pmf", "bpmf"],
+      "missingness_type": "mnar"
+    },
+    "cold_start_cold_user_movielens": {
+      "suite": "cold_start",
+      "dataset": {"type": "movielens", "name": "1m"},
+      "baseline_methods": ["global_mean", "bias_only", "biased_mf", "als", "nmf", "item_knn", "user_knn", "softimpute", "neumf", "pmf", "bpmf"],
+      "eval_type": "cold_start",
+      "split_type": "cold_user",
+      "cold_ratio": 0.2,
+      "min_train_obs": 5
+    },
+    "cold_start_cold_item_movielens": {
+      "suite": "cold_start",
+      "dataset": {"type": "movielens", "name": "1m"},
+      "baseline_methods": ["global_mean", "bias_only", "biased_mf", "als", "nmf", "item_knn", "user_knn", "softimpute", "neumf", "pmf", "bpmf"],
+      "eval_type": "cold_start",
+      "split_type": "cold_item",
+      "cold_ratio": 0.2,
+      "min_train_obs": 5
+    },
+    "cold_start_cold_user_coat": {
+      "suite": "cold_start",
+      "dataset": {"type": "coat"},
+      "baseline_methods": ["global_mean", "bias_only", "biased_mf", "als", "nmf", "item_knn", "user_knn", "softimpute", "neumf", "pmf", "bpmf"],
+      "eval_type": "cold_start",
+      "split_type": "cold_user",
+      "cold_ratio": 0.2,
+      "min_train_obs": 5
+    },
+    "cold_start_cold_item_coat": {
+      "suite": "cold_start",
+      "dataset": {"type": "coat"},
+      "baseline_methods": ["global_mean", "bias_only", "biased_mf", "als", "nmf", "item_knn", "user_knn", "softimpute", "neumf", "pmf", "bpmf"],
+      "eval_type": "cold_start",
+      "split_type": "cold_item",
+      "cold_ratio": 0.2,
+      "min_train_obs": 5
+    },
+    "robustness_outliers_movielens": {
+      "suite": "robustness",
+      "dataset": {"type": "movielens", "name": "1m"},
+      "baseline_methods": ["global_mean", "bias_only", "biased_mf", "als", "nmf", "item_knn", "user_knn", "softimpute", "neumf", "pmf", "bpmf"],
+      "corruption_type": "outliers",
+      "corruption_ratios": [0.05, 0.1, 0.2]
+    },
+    "robustness_noise_movielens": {
+      "suite": "robustness",
+      "dataset": {"type": "movielens", "name": "1m"},
+      "baseline_methods": ["global_mean", "bias_only", "biased_mf", "als", "nmf", "item_knn", "user_knn", "softimpute", "neumf", "pmf", "bpmf"],
+      "corruption_type": "noise",
+      "corruption_ratios": [0.05, 0.1, 0.2]
+    },
+    "robustness_sparse_movielens": {
+      "suite": "robustness",
+      "dataset": {"type": "movielens", "name": "1m"},
+      "baseline_methods": ["global_mean", "bias_only", "biased_mf", "als", "nmf", "item_knn", "user_knn", "softimpute", "neumf", "pmf", "bpmf"],
+      "corruption_type": "sparse_corruption",
+      "corruption_ratios": [0.05, 0.1, 0.2]
+    }
+  }
+}

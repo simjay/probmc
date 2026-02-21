@@ -1,88 +1,68 @@
 """
-Core Benchmark class for academic paper evaluation.
+Core Benchmark class for ProbMC.
 
-A Benchmark is a collection of experiments with predefined comparisons.
+A Benchmark is a collection of experiments that are run multiple times,
+with results aggregated into comparison statistics.
 """
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
+from tqdm import tqdm
 
-from probmc.experiments import BaselineExperiment, Experiment, ExperimentResult
+from probmc.experiments import Experiment, ExperimentResult
+
+# Metadata keys used for grouping in comparison DataFrame (must match Experiment metadata extract)
+_METADATA_GROUP_COLS = [
+    "category", "ablation_type", "pattern",
+    "missingness_type", "corruption_type", "corruption_ratio",
+]
 
 
 @dataclass
 class BenchmarkResult:
     """
-    Result of running a benchmark (collection of experiments).
+    Result of running a benchmark.
 
     Attributes:
         name: Benchmark name
-        raw_results: List of ExperimentResult objects
-        comparison: DataFrame with aggregated metrics
-        metadata: Benchmark metadata
+        results: List of individual experiment results
+        comparison: DataFrame with aggregated metrics (mean, std, min, max) per method
+        statistics: Dictionary with summary statistics (best method, improvements, etc.)
+        metadata: Dictionary with benchmark configuration and metadata
     """
 
     name: str
     results: List[ExperimentResult]
     comparison: pd.DataFrame
-    statistics: Optional[Dict[str, Any]] = None
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    statistics: Dict[str, Any]
+    metadata: Dict[str, Any]
 
-    def to_dict(self) -> Dict[str, Any]:
-        """Convert to dictionary."""
-        return {
-            "name": self.name,
-            "results": [r.to_dict() for r in self.results],
-            "comparison": self.comparison.to_dict(),
-            "statistics": self.statistics,
-            "metadata": self.metadata,
-        }
-
-    def save(self, filepath: str) -> None:
+    def get_best_method(self, metric: str = "rmse") -> str:
         """
-        Save benchmark results to file.
+        Get the best method based on a metric.
 
         Args:
-            filepath: Path to save results (JSON format)
-        """
-        filepath = Path(filepath)
-        filepath.parent.mkdir(parents=True, exist_ok=True)
-
-        with open(filepath, "w") as f:
-            json.dump(self.to_dict(), f, indent=2)
-
-    def get_best_method(self, metric: str = "rmse") -> Dict[str, Any]:
-        """
-        Get best performing method.
-
-        Args:
-            metric: Metric to compare
+            metric: Metric to use for ranking (default: 'rmse')
 
         Returns:
-            Dictionary with best method info
+            Method name with best (lowest) metric
         """
-        metric_col = f"{metric}_mean"
-        if metric_col not in self.comparison.columns:
-            raise ValueError(f"Metric {metric} not in comparison DataFrame")
-
-        best_idx = self.comparison[metric_col].idxmin()
-        best_row = self.comparison.loc[best_idx]
-
-        return {
-            "method": best_row["method"],
-            metric: best_row[metric_col],
-            f"{metric}_std": best_row.get(f"{metric}_std", 0.0),
-        }
+        mean_col = f"{metric}_mean"
+        if mean_col not in self.comparison.columns:
+            raise ValueError(f"Metric '{metric}' not found in comparison DataFrame")
+        best_idx = self.comparison[mean_col].idxmin()
+        return self.comparison.loc[best_idx, "method"]
 
 
 class Benchmark:
     """
-    Benchmark: collection of experiments with predefined comparisons.
+    Collection of experiments that are run multiple times with aggregated results.
 
     Example::
 
@@ -91,36 +71,37 @@ class Benchmark:
 
         X, M = load_movielens('100k')
 
+        experiments = [
+            {'structure': 'linear', 'residual': 'iterative_svd', 'rank': 10, 'dataset': (X, M)},
+            {'method': 'softimpute', 'rank': 10, 'dataset': (X, M)},
+        ]
+
         benchmark = Benchmark(
-            name="canonical_comparison",
-            experiments=[
-                {'structure': 'linear', 'residual': 'als', 'dataset': (X, M)},
-                {'structure': 'lightgbm', 'residual': 'pmf', 'dataset': (X, M)},
-                {'method': 'softimpute', 'dataset': (X, M)},
-            ],
+            name="my_benchmark",
+            experiments=experiments,
             n_repeats=5
         )
 
-        result = benchmark.run()
+        result = benchmark.run(save_results=True, results_dir="results/benchmark")
         print(result.comparison)
-
     """
+
 
     def __init__(
         self,
         name: str,
         experiments: List[Dict[str, Any]],
-        n_repeats: int = 5,
+        n_repeats: int = 1,
         random_state: int = 42,
     ):
         """
         Initialize benchmark.
 
         Args:
-            name: Benchmark identifier
-            experiments: List of experiment configurations
-            n_repeats: Number of repeats per experiment (for statistical stability)
-            random_state: Base random seed
+            name: Benchmark name
+            experiments: List of experiment config dicts
+            n_repeats: Number of times to repeat each experiment
+            random_state: Random seed for reproducibility
         """
         self.name = name
         self.experiments = experiments
@@ -129,260 +110,312 @@ class Benchmark:
 
     def run(
         self,
-        compute_statistics: bool = True,
         save_results: bool = False,
         results_dir: Optional[str] = None,
-        use_test_split: bool = True,
-        test_ratio: float = 0.2,
     ) -> BenchmarkResult:
         """
-        Run all experiments in the benchmark.
+        Run all experiments and aggregate results.
 
         Args:
-            compute_statistics: If True, compute statistical tests
             save_results: If True, save results to disk
-            results_dir: Directory to save results
-            use_test_split: If True, split observed entries into train/test sets
-                and evaluate on test set (default: True)
-            test_ratio: Fraction of observed entries to use for testing when
-                use_test_split=True (default: 0.2)
+            results_dir: Directory to save results (required if save_results=True)
 
         Returns:
-            BenchmarkResult with all results and comparisons
+            BenchmarkResult with aggregated metrics and statistics
         """
-        print(f"Running benchmark: {self.name}")
-        print(f"  {len(self.experiments)} experiments × {self.n_repeats} repeats")
-        print("=" * 60)
-
-        all_results = []
-
-        for exp_idx, exp_config in enumerate(self.experiments):
-            print(f"\n[{exp_idx+1}/{len(self.experiments)}] ", end="")
-
-            # Run multiple repeats
-            repeat_results = []
-            for repeat in range(self.n_repeats):
-                # Create experiment
-                if "method" in exp_config:
-                    # Baseline experiment
-                    exp = self._create_baseline_experiment(exp_config, repeat)
-                else:
-                    # ProbMC experiment
-                    exp = self._create_probmc_experiment(exp_config, repeat)
-
-                # Run experiment
-                result = exp.run(use_test_split=use_test_split, test_ratio=test_ratio)
-                repeat_results.append(result)
-
-            # Print summary
-            method_name = self._get_method_name(exp_config)
-            avg_rmse = np.mean([r.metrics["rmse"] for r in repeat_results])
-            std_rmse = np.std([r.metrics["rmse"] for r in repeat_results])
-            print(f"{method_name}: RMSE={avg_rmse:.4f} ± {std_rmse:.4f}")
-
-            all_results.extend(repeat_results)
+        # Run all experiments
+        all_results: List[ExperimentResult] = []
+        for exp_config in self.experiments:
+            exp0 = Experiment.from_config(exp_config, random_state=self.random_state)
+            display_name = exp0.name
+            with tqdm(
+                total=self.n_repeats, desc=display_name, unit="repeat"
+            ) as pbar:
+                for repeat_idx in range(self.n_repeats):
+                    exp_random_state = self.random_state + repeat_idx
+                    exp = Experiment.from_config(
+                        exp_config, random_state=exp_random_state
+                    )
+                    result = exp.run()
+                    all_results.append(result)
+                    pbar.update(1)
+            tqdm.write(f"{display_name} ({self.n_repeats} repeats) done")
 
         # Create comparison DataFrame
         comparison_df = self._create_comparison_df(all_results)
 
-        # Compute statistics if requested
-        statistics = None
-        if compute_statistics:
-            statistics = self._compute_statistics(comparison_df)
+        # Compute statistics
+        statistics = self._compute_statistics(comparison_df, all_results)
 
-        # Create result
+        # Create metadata
+        metadata = {
+            "benchmark_type": getattr(self, "benchmark_type", "custom"),
+            "benchmark_name": self.name,
+            "n_experiments": len(self.experiments),
+            "n_repeats": self.n_repeats,
+            "total_runs": len(all_results),
+            "random_state": self.random_state,
+            "timestamp": datetime.now().strftime("%Y%m%d_%H%M%S"),
+        }
+
         result = BenchmarkResult(
             name=self.name,
             results=all_results,
             comparison=comparison_df,
             statistics=statistics,
-            metadata={
-                "n_experiments": len(self.experiments),
-                "n_repeats": self.n_repeats,
-                "total_runs": len(all_results),
-                "random_state": self.random_state,
-            },
+            metadata=metadata,
         )
 
         # Save if requested
         if save_results:
             if results_dir is None:
-                results_dir = "results/benchmarks"
-
-            save_path = Path(results_dir) / "result.json"
-            result.save(save_path)
-            print(f"\n✓ Results saved to: {save_path}")
-
-        print(f"\n✓ Benchmark '{self.name}' complete!")
+                raise ValueError("results_dir must be provided when save_results=True")
+            self._save_results(result, results_dir)
 
         return result
 
-    def _create_probmc_experiment(
-        self, config: Dict[str, Any], repeat_idx: int
-    ) -> Experiment:
-        """Create ProbMC experiment from config."""
-        # Extract dataset
-        dataset = config.get("dataset")
-        if not isinstance(dataset, tuple):
-            raise ValueError("dataset must be tuple of (X, M)")
-
-        # Extract methods (can be None for ablation)
-        structure = config.get("structure")
-        residual = config.get("residual")
-
-        # Extract settings
-        settings = {
-            "rank": config.get("rank", 10),
-            "normalize": config.get("normalize", True),
-            "fit_variance": config.get("fit_variance", False),
-        }
-
-        # Add other config params to settings
-        for key in ["max_iter", "tol", "sigma_sq"]:
-            if key in config:
-                settings[key] = config[key]
-
-        # Extract extra metadata (pattern, category, etc.)
-        extra_metadata = {}
-        for key in ["pattern", "category", "sparsity_level", "ablation_type"]:
-            if key in config:
-                extra_metadata[key] = config[key]
-
-        return Experiment(
-            structure_method=structure,
-            residual_method=residual,
-            dataset=dataset,
-            settings=settings,
-            metadata=extra_metadata,
-            random_state=self.random_state + repeat_idx,
-        )
-
-    def _create_baseline_experiment(
-        self, config: Dict[str, Any], repeat_idx: int
-    ) -> BaselineExperiment:
-        """Create baseline experiment from config."""
-        # Extract dataset
-        dataset = config.get("dataset")
-        if not isinstance(dataset, tuple):
-            raise ValueError("dataset must be tuple of (X, M)")
-
-        method = config["method"]
-
-        # Extract settings
-        settings = {}
-        for key in ["rank", "max_iters", "hidden_dim", "layers"]:
-            if key in config:
-                settings[key] = config[key]
-
-        # Extract extra metadata (pattern, category, etc.)
-        extra_metadata = {}
-        for key in ["pattern", "category", "sparsity_level", "ablation_type"]:
-            if key in config:
-                extra_metadata[key] = config[key]
-
-        return BaselineExperiment(
-            method=method,
-            dataset=dataset,
-            settings=settings,
-            metadata=extra_metadata,
-            random_state=self.random_state + repeat_idx,
-        )
-
-    def _get_method_name(self, config: Dict[str, Any]) -> str:
-        """Get readable method name from config."""
-        if "method" in config:
-            return config["method"]
-        else:
-            structure = config.get("structure")
-            residual = config.get("residual")
-            rank = config.get("rank", 10)
-
-            # Handle None methods for ablation
-            if structure is None and residual is None:
-                return "empty"
-            elif structure is None:
-                return f"{residual}-only(r={rank})"
-            elif residual is None:
-                return f"{structure}-only"
-            else:
-                return f"{structure}+{residual}(r={rank})"
-
-    def _create_comparison_df(self, results: List[ExperimentResult]) -> pd.DataFrame:
+    def _create_comparison_df(
+        self, results: List[ExperimentResult]
+    ) -> pd.DataFrame:
         """
-        Create comparison DataFrame from results.
+        Create comparison DataFrame with aggregated metrics.
 
-        Groups by method and computes mean/std across repeats.
+        Aggregates results by method name, computing mean, std, min, max for each metric.
+
+        Args:
+            results: List of experiment results
+
+        Returns:
+            DataFrame with one row per method, columns for each metric with _mean, _std, _min, _max suffixes
         """
-        # Extract data for DataFrame
+        # Collect all metrics and metadata into rows
         rows = []
         for result in results:
-            row = {
-                "method": result.metadata["name"],
-                **result.metrics,
-                **result.performance,
-            }
-            # Add all metadata fields for flexible grouping
-            for key in ["pattern", "category", "sparsity_level", "ablation_type"]:
-                if key in result.metadata:
-                    row[key] = result.metadata[key]
+            method_name = result.metadata.get("name", "unknown")
+            row = {"method": method_name}
+
+            # Add all metrics
+            for metric_name, metric_value in result.metrics.items():
+                row[metric_name] = metric_value
+
+            # Add performance metrics
+            for perf_name, perf_value in result.performance.items():
+                row[perf_name] = perf_value
+
+            # Add metadata fields that might be useful for grouping
+            for meta_key in _METADATA_GROUP_COLS:
+                if meta_key in result.metadata:
+                    row[meta_key] = result.metadata[meta_key]
 
             rows.append(row)
 
         df = pd.DataFrame(rows)
 
-        # Flexible grouping based on available columns
-        group_by = ["method"]
-        for col in ["pattern", "category", "sparsity_level", "ablation_type"]:
-            if col in df.columns and df[col].nunique() > 1:
-                group_by.append(col)
+        # Group by method and aggregate
+        group_cols = ["method"]
+        for col in _METADATA_GROUP_COLS:
+            if col in df.columns:
+                group_cols.append(col)
 
-        # Group by method (and other metadata) and compute statistics
-        grouped = (
-            df.groupby(group_by)
-            .agg(
-                {
-                    "rmse": ["mean", "std", "min", "max"],
-                    "mae": ["mean", "std", "min", "max"],
-                    "train_time_s": ["mean", "std"],
-                    "total_time_s": ["mean", "std"],
-                    "peak_memory_mb": ["mean", "std"],
-                }
-            )
-            .reset_index()
-        )
+        # Separate numeric columns from non-numeric
+        numeric_cols = df.select_dtypes(include=[np.number]).columns.tolist()
+        non_numeric_cols = [col for col in df.columns if col not in numeric_cols]
 
-        # Flatten column names
-        grouped.columns = ["_".join(col).strip("_") for col in grouped.columns.values]
+        # Group and aggregate numeric columns
+        agg_dict = {}
+        for col in numeric_cols:
+            if col not in group_cols:
+                agg_dict[col] = ["mean", "std", "min", "max"]
 
-        # Sort by RMSE
-        grouped = grouped.sort_values("rmse_mean")
+        # Take first value for non-numeric columns (they should be the same within a group)
+        for col in non_numeric_cols:
+            if col not in group_cols:
+                agg_dict[col] = "first"
+
+        grouped = df.groupby(group_cols, as_index=False).agg(agg_dict)
+
+        # Flatten column names: metric_mean, metric_std, etc.
+        grouped.columns = [
+            "_".join(col).strip("_") if isinstance(col, tuple) else col
+            for col in grouped.columns.values
+        ]
 
         return grouped
 
-    def _compute_statistics(self, comparison_df: pd.DataFrame) -> Dict[str, Any]:
+    def _compute_statistics(
+        self, comparison_df: pd.DataFrame, results: List[ExperimentResult]
+    ) -> Dict[str, Any]:
         """
-        Compute statistical tests.
+        Compute summary statistics from benchmark results.
 
         Args:
             comparison_df: Comparison DataFrame
+            results: List of all experiment results
 
         Returns:
-            Dictionary with statistical test results
+            Dictionary with statistics like best_method, best_rmse, etc.
         """
-        # For now, just return summary statistics
-        # Will be enhanced with significance tests later
-        stats = {
-            "best_method": comparison_df.iloc[0]["method"],
-            "best_rmse": comparison_df.iloc[0]["rmse_mean"],
-            "worst_rmse": comparison_df.iloc[-1]["rmse_mean"],
-            "improvement_pct": (
-                (
-                    comparison_df.iloc[-1]["rmse_mean"]
-                    - comparison_df.iloc[0]["rmse_mean"]
-                )
-                / comparison_df.iloc[-1]["rmse_mean"]
-                * 100
-            ),
-        }
+        stats = {}
+
+        # Find best method for common metrics
+        for metric in ["rmse", "mae"]:
+            mean_col = f"{metric}_mean"
+            if mean_col in comparison_df.columns:
+                best_idx = comparison_df[mean_col].idxmin()
+                best_method = comparison_df.loc[best_idx, "method"]
+                best_value = comparison_df.loc[best_idx, mean_col]
+                stats[f"best_{metric}"] = float(best_value)
+                stats[f"best_method_{metric}"] = best_method
+
+        # Compute improvement percentages if we have baseline
+        if "rmse_mean" in comparison_df.columns and "category" in comparison_df.columns:
+            probmc_methods = comparison_df[comparison_df["category"] == "probmc"]
+            baseline_methods = comparison_df[comparison_df["category"] == "baseline"]
+
+            if not probmc_methods.empty and not baseline_methods.empty:
+                best_probmc = probmc_methods["rmse_mean"].min()
+                best_baseline = baseline_methods["rmse_mean"].min()
+                if best_baseline > 0:
+                    improvement = ((best_baseline - best_probmc) / best_baseline) * 100
+                    stats["improvement_pct"] = float(improvement)
 
         return stats
+
+    def _save_results(self, result: BenchmarkResult, results_dir: str) -> None:
+        """
+        Save benchmark results to disk.
+
+        Args:
+            result: BenchmarkResult to save
+            results_dir: Directory to save results
+        """
+        results_path = Path(results_dir)
+        results_path.mkdir(parents=True, exist_ok=True)
+
+        comparison_path = results_path / "comparison.csv"
+        result.comparison.to_csv(comparison_path, index=False)
+
+        metadata_dict = {
+            "name": result.name,
+            "statistics": result.statistics,
+            "metadata": result.metadata,
+        }
+        metadata_path = results_path / "metadata.json"
+        with open(metadata_path, "w") as f:
+            json.dump(metadata_dict, f, indent=2)
+
+    @staticmethod
+    def load_dataset(dataset_config: Dict[str, Any]) -> Tuple[np.ndarray, np.ndarray]:
+        """
+        Load dataset using existing loaders from probmc.datasets.
+
+        Args:
+            dataset_config: Dataset configuration dictionary with 'type' key
+
+        Returns:
+            Tuple of (X, M) where X is the ratings matrix and M is the binary mask
+        """
+        dataset_type = dataset_config.get("type")
+        
+        if dataset_type == "movielens":
+            from probmc.datasets import load_movielens
+            return load_movielens(dataset_config["name"])
+        
+        elif dataset_type == "coat":
+            from probmc.datasets import load_coat_combined
+            return load_coat_combined()
+        
+        elif dataset_type == "yahoo_r3":
+            from probmc.datasets import load_yahoo_r3
+            split = dataset_config.get("split", "combined")
+            return load_yahoo_r3(split=split)
+        
+        else:
+            raise ValueError(f"Unknown dataset type: '{dataset_type}'")
+
+    @staticmethod
+    def load_dataset_train_test(
+        dataset_config: Dict[str, Any],
+    ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        """
+        Load dataset with natural train/test split (for MNAR evaluation).
+
+        Only supported for datasets that ship separate biased-train and
+        unbiased-test matrices (Coat, Yahoo R3).
+
+        Args:
+            dataset_config: Dataset configuration dictionary with 'type' key
+
+        Returns:
+            Tuple of (X_train, M_train, X_test, M_test)
+        """
+        dataset_type = dataset_config.get("type")
+
+        if dataset_type == "coat":
+            from probmc.datasets import load_coat
+            return load_coat()
+
+        elif dataset_type == "yahoo_r3":
+            from probmc.datasets import load_yahoo_r3_train_test
+            return load_yahoo_r3_train_test()
+
+        else:
+            raise ValueError(
+                f"No natural train/test split for dataset type: '{dataset_type}'"
+            )
+
+    @classmethod
+    def from_suite_config(
+        cls,
+        benchmark_type: str,
+        n_repeats: int = 10,
+        random_state: int = 42,
+    ) -> "Benchmark":
+        """
+        Create benchmark from config files.
+
+        Looks up *benchmark_type* across all config files (accuracy.json,
+        uq.json) via :func:`get_config_for_benchmark`, reads the ``"suite"``
+        field from the benchmark entry, and dispatches to the matching suite
+        builder at ``probmc.benchmarks.suites.{suite}``.
+
+        Args:
+            benchmark_type: Type of benchmark (e.g., "missingness_mcar_movielens")
+            n_repeats: Number of repeats
+            random_state: Random seed
+
+        Returns:
+            Benchmark instance
+        """
+        from probmc.benchmarks.discovery import get_config_for_benchmark
+
+        # Discover config file and benchmark entry
+        _config_file, config, benchmark_config = get_config_for_benchmark(
+            benchmark_type
+        )
+
+        # Determine suite from the benchmark config entry
+        suite = benchmark_config.get("suite")
+        if not suite:
+            raise ValueError(
+                f"Benchmark '{benchmark_type}' has no 'suite' field in config."
+            )
+
+        # Load dataset
+        dataset_config = benchmark_config.get("dataset", {})
+        dataset = cls.load_dataset(dataset_config)
+
+        # Build experiments via suite module (dynamic dispatch)
+        import importlib
+        mod = importlib.import_module(f"probmc.benchmarks.suites.{suite}")
+        experiments = mod.build_experiments(
+            benchmark_config, config, dataset, random_state
+        )
+
+        return cls(
+            name=benchmark_type,
+            experiments=experiments,
+            n_repeats=n_repeats,
+            random_state=random_state,
+        )
+

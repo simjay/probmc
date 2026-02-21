@@ -5,14 +5,11 @@ Probabilistic Matrix Completion model.
 from typing import Any, Optional, Tuple
 
 import numpy as np
-from scipy.stats import norm
 
-# Type checking imports
 from probmc.core.residual import ResidualLearner
-from probmc.core.structured import StructureLearner
+from probmc.core.structure import StructureLearner
 from probmc.core.utils import (
     denormalize_matrix,
-    initialize_latent_factors,
     normalize_matrix,
     validate_inputs,
 )
@@ -22,16 +19,22 @@ class ProbabilisticMatrixCompletion:
     """
     Probabilistic Matrix Completion model.
 
-    This model combines structured pattern learning with residual learning
-    for matrix completion with uncertainty quantification using the two-layer approach:
-    Var(X) = E[X²] - (E[X])²
+    Combines structured pattern learning with residual learning for matrix
+    completion with uncertainty quantification.  Per-entry variance is
+    estimated via the two-layer second-moment approach:
+
+        Var(X) = max(E[X^2] - (E[X])^2, 0)
+
+    E[X] and E[X^2] are each estimated by the same two-layer framework
+    (structure learner + residual learner).  Confidence intervals are
+    calibrated using conformal prediction on held-out entries, replacing
+    the Gaussian z-score with a data-driven quantile q.
     """
 
     def __init__(
         self,
-        structure_method: Optional[str] = "linear",
-        residual_method: Optional[str] = "als",
-        rank: int = 10,
+        structure_method: str = "linear",
+        residual_method: str = "iterative_svd",
         structured_params: Optional[dict] = None,
         residual_params: Optional[dict] = None,
         normalize: bool = True,
@@ -41,23 +44,15 @@ class ProbabilisticMatrixCompletion:
         Initialize Probabilistic Matrix Completion model.
 
         Args:
-            structure_method: Method for structure learning or None (uses identity)
-            residual_method: Method for residual learning or None (uses identity)
-            rank: Rank for matrix factorization
+            structure_method: Method for structure learning ('linear', 'als')
+            residual_method: Method for residual learning ('iterative_svd', 'sgd')
             structured_params: Parameters for structured learner
-            residual_params: Parameters for residual learner
+            residual_params: Parameters for residual learner (must include 'rank' for residual methods)
             normalize: Whether to normalize the data
             random_state: Random state for reproducibility
         """
-        # Handle None methods by using identity learners
-        if structure_method is None:
-            structure_method = "identity"
-        if residual_method is None:
-            residual_method = "identity"
-
         self.structure_method = structure_method
         self.residual_method = residual_method
-        self.rank = rank
         self.structured_params = structured_params or {}
         self.residual_params = residual_params or {}
         self.normalize = normalize
@@ -71,282 +66,288 @@ class ProbabilisticMatrixCompletion:
         self.residual_learner_ex2 = self.get_residual_learner()
 
         self.is_fitted = False
-        self.is_variance_fitted = False  # Track if variance model is fitted
+        self.has_variance = False
+
+        # Conformal calibration state
+        self.conformal_scores: Optional[np.ndarray] = None
+        self.calibration_method: str = "holdout"
+
+    # ============================================================================
+    # Matrix Completion (filling matrices)
+    # ============================================================================
 
     def fit(
-        self, X: np.ndarray, M: np.ndarray, fit_variance: bool = False
+        self,
+        X: np.ndarray,
+        M: np.ndarray,
+        estimate_variance: bool = False,
+        cv: bool = False,
     ) -> "ProbabilisticMatrixCompletion":
         """
-        Fit the first-moment model (E[X]) for predictions.
+        Fit the model for predictions and optionally estimate variance for UQ.
 
-        This is the primary training method that trains the mean prediction model.
-        For uncertainty quantification, call fit_variance() after this.
+        When estimate_variance=True, the E[X^2] pipeline is also trained and
+        conformal calibration scores are computed on held-out data so that
+        get_confidence_interval() produces well-calibrated intervals.
 
         Args:
             X: Input matrix
             M: Binary mask (1 for observed, 0 for missing)
-            fit_variance: If True, also fit variance model
-                (calls fit_variance internally)
+            estimate_variance: If True, also fit the E[X^2] variance model
+                to enable uncertainty quantification via get_variance()
+                and get_confidence_interval().
+            cv: If True, use 5-fold CV+ for conformal calibration (uses
+                all data for both training and calibration, but trains 6
+                models total).  If False (default), use a simple 80/20
+                holdout split.
 
         Returns:
             Self for chaining
         """
         validate_inputs(X, M)
 
-        # Normalize data if requested
         if self.normalize:
-            X_norm, self.normalization_params = normalize_matrix(X)
+            X_norm, self.normalization_params = normalize_matrix(X, M)
         else:
             X_norm = X.copy()
 
-        # Store normalized data for variance fitting
-        self._X_norm = X_norm
-        self._M = M
+        if estimate_variance and cv:
+            self.calibration_method = "cv+"
+            self._fit_variance_cv(X_norm, M)
+        else:
+            self.calibration_method = "holdout"
 
-        # Initialize latent factors
-        self.U, self.V = initialize_latent_factors(
-            X_norm, M, self.rank, self.random_state
-        )
+            if estimate_variance:
+                from probmc.core.split import split_train_test
 
-        # Fit main model (E[X])
-        self.structure_learner_ex.fit(X_norm, M, self.U, self.V)
+                M_train, M_val = split_train_test(
+                    M, test_ratio=0.2, random_state=self.random_state or 42
+                )
+            else:
+                M_train = M
+                M_val = None
 
-        # Get structured predictions
-        X_struct = self.structure_learner_ex.predict(self.U, self.V)
+            rank = self._get_rank()
+            self.structure_learner_ex.fit(X_norm, M_train, rank, self.random_state)
+            X_struct = self.structure_learner_ex.predict()
+            residuals = X_norm - X_struct
+            self.residual_learner_ex.fit(residuals, M_train)
+            self.is_fitted = True
 
-        # Compute residuals
-        residuals = X_norm - X_struct
-
-        # Fit residual learner
-        self.residual_learner_ex.fit(residuals, M)
-
-        # Set fitted flag
-        self.is_fitted = True
-
-        # Optionally fit variance model
-        if fit_variance:
-            self.fit_variance()
+            if estimate_variance:
+                self._fit_variance(X_norm, M_train, M_val)
 
         return self
 
-    def fit_variance(self) -> "ProbabilisticMatrixCompletion":
+    def predict(self) -> np.ndarray:
         """
-        Fit the second-moment model (E[X²]) for variance estimation.
-
-        This method must be called AFTER fit() to enable uncertainty quantification.
-        It trains a separate model on squared values to compute variance via:
-        Var(X) = E[X²] - (E[X])²
+        Make predictions using the fitted structure and residual learners.
 
         Returns:
-            Self for chaining
-
-        Raises:
-            ValueError: If fit() has not been called first
-        """
-        if not self.is_fitted:
-            raise ValueError("Must call fit() before fit_variance()")
-
-        # Use stored normalized data
-        X_norm = self._X_norm
-        M = self._M
-
-        # Compute X² for variance estimation
-        X2 = X_norm**2
-
-        # Fit E[X²] model for variance estimation
-        self.structure_learner_ex2.fit(X2, M, self.U, self.V)
-        X2_struct = self.structure_learner_ex2.predict(self.U, self.V)
-        residuals_ex2 = X2 - X2_struct
-        self.residual_learner_ex2.fit(residuals_ex2, M)
-
-        # Set variance fitted flag
-        self.is_variance_fitted = True
-
-        return self
-
-    def predict(self, X: np.ndarray, M: np.ndarray) -> np.ndarray:
-        """
-        Make predictions.
-
-        Args:
-            X: Input matrix
-            M: Binary mask
-
-        Returns:
-            Predicted matrix values
+            Predicted matrix values (denormalized if normalization was used)
         """
         if not self.is_fitted:
             raise ValueError("Model must be fitted before prediction")
 
-        validate_inputs(X, M)
-
-        # Get structured predictions
-        assert self.U is not None and self.V is not None
-        X_struct = self.structure_learner_ex.predict(self.U, self.V)
-
-        # Get residual predictions
-        X_residual = self.residual_learner_ex.predict(M)
-
-        # Combine predictions
+        X_struct = self.structure_learner_ex.predict()
+        X_residual = self.residual_learner_ex.predict()
         X_pred = X_struct + X_residual
 
-        # Denormalize if needed
         if self.normalize and self.normalization_params is not None:
             X_pred = denormalize_matrix(X_pred, self.normalization_params)
 
         return X_pred
 
-    def fill(self, X: np.ndarray, M: np.ndarray) -> np.ndarray:
-        """
-        Fill missing values with predictions while preserving original values.
+    # ============================================================================
+    # Uncertainty Quantification
+    # ============================================================================
 
-        This method only requires fit() to have been called, not fit_variance().
+    def _fit_ex2_pipeline(self, X_norm: np.ndarray, M_train: np.ndarray) -> None:
+        """Train the E[X^2] pipeline on the given mask."""
+        X2 = X_norm ** 2
+        rank = self._get_rank()
+        self.structure_learner_ex2.fit(X2, M_train, rank, self.random_state)
+        X2_struct = self.structure_learner_ex2.predict()
+        residuals_ex2 = X2 - X2_struct
+        self.residual_learner_ex2.fit(residuals_ex2, M_train)
+
+    @staticmethod
+    def _compute_conformal_scores(
+        X_true: np.ndarray,
+        E_X: np.ndarray,
+        E_X2: np.ndarray,
+        mask: np.ndarray,
+    ) -> np.ndarray:
+        """
+        Compute conformal nonconformity scores on held-out entries.
+
+        score_ij = |X_true_ij - E[X_ij]| / sqrt(max(E[X^2_ij] - (E[X_ij])^2, eps))
+
+        A small numerical floor (1e-8) avoids division by zero while keeping
+        all scores finite so that np.percentile always returns a finite q.
+        """
+        observed = mask == 1
+        errors = np.abs(X_true[observed] - E_X[observed])
+        raw_var = np.maximum(E_X2[observed] - E_X[observed] ** 2, 1e-8)
+        std = np.sqrt(raw_var)
+        scores = errors / std
+        return scores
+
+    def _fit_variance(self, X_norm: np.ndarray, M_train: np.ndarray, M_val: np.ndarray) -> None:
+        """
+        Fit the E[X^2] variance model and compute conformal scores (holdout).
+
+        Trains E[X^2] on M_train, then computes surprise scores on M_val.
+        E[X] was already trained on M_train by fit().
 
         Args:
-            X: Input matrix with missing values
-            M: Binary mask (1 for observed, 0 for missing)
+            X_norm: Normalized input matrix
+            M_train: Training mask (80% of observed entries)
+            M_val: Validation mask (20% of observed entries)
+        """
+        E_X = self.structure_learner_ex.predict() + self.residual_learner_ex.predict()
+
+        self._fit_ex2_pipeline(X_norm, M_train)
+        E_X2 = self.structure_learner_ex2.predict() + self.residual_learner_ex2.predict()
+
+        # Conformal scores on held-out entries
+        self.conformal_scores = self._compute_conformal_scores(X_norm, E_X, E_X2, M_val)
+        self.has_variance = True
+
+    def _fit_variance_cv(self, X_norm: np.ndarray, M: np.ndarray) -> None:
+        """
+        Fit variance model using CV+ conformal calibration.
+
+        1. Split observed entries into 5 folds.
+        2. For each fold: train fresh E[X] and E[X^2] on the other 4 folds,
+           compute conformal scores on the held-out fold.
+        3. Collect all scores.
+        4. Retrain final E[X] and E[X^2] on ALL observed data for predictions.
+        """
+        from probmc.core.split import split_k_folds
+
+        rank = self._get_rank()
+
+        folds = split_k_folds(M, k=5, random_state=self.random_state or 42)
+
+        all_scores = []
+        for fold_train_mask, fold_val_mask in folds:
+            # Fresh learners for this fold
+            sl_ex = self.get_structure_learner()
+            rl_ex = self.get_residual_learner()
+            sl_ex2 = self.get_structure_learner()
+            rl_ex2 = self.get_residual_learner()
+
+            # Train E[X] on fold's training set
+            sl_ex.fit(X_norm, fold_train_mask, rank, self.random_state)
+            X_struct = sl_ex.predict()
+            rl_ex.fit(X_norm - X_struct, fold_train_mask)
+            E_X = X_struct + rl_ex.predict()
+
+            # Train E[X^2] on fold's training set
+            X2 = X_norm ** 2
+            sl_ex2.fit(X2, fold_train_mask, rank, self.random_state)
+            X2_struct = sl_ex2.predict()
+            rl_ex2.fit(X2 - X2_struct, fold_train_mask)
+            E_X2 = X2_struct + rl_ex2.predict()
+
+            scores = self._compute_conformal_scores(X_norm, E_X, E_X2, fold_val_mask)
+            all_scores.append(scores)
+
+        self.conformal_scores = np.concatenate(all_scores)
+
+        # Retrain final model on ALL observed data
+        self.structure_learner_ex.fit(X_norm, M, rank, self.random_state)
+        X_struct = self.structure_learner_ex.predict()
+        self.residual_learner_ex.fit(X_norm - X_struct, M)
+
+        self._fit_ex2_pipeline(X_norm, M)
+
+        self.is_fitted = True
+        self.has_variance = True
+
+    def get_variance(self) -> np.ndarray:
+        """
+        Get per-entry variance estimates using the second-moment approach.
+
+        Var(X) = max(E[X^2] - (E[X])^2, 0)
+
+        Higher variance means more uncertainty about the prediction.
 
         Returns:
-            Matrix with missing values filled with predictions
-        """
-        if not self.is_fitted:
-            raise ValueError("Model must be fitted before filling")
-
-        validate_inputs(X, M)
-
-        # Get predictions
-        X_pred = self.predict(X, M)
-
-        # Create result: original values where observed, predictions where missing
-        X_filled = X.copy()
-        X_filled[M == 0] = X_pred[M == 0]  # Fill only missing values
-
-        return X_filled
-
-    def predict_with_variance(
-        self, X: np.ndarray, M: np.ndarray
-    ) -> Tuple[np.ndarray, np.ndarray]:
-        """
-        Make predictions with uncertainty quantification.
-
-        Convenience method that combines predict() and get_variance().
-        Requires both fit() and fit_variance() to have been called.
-
-        Args:
-            X: Input matrix
-            M: Binary mask
-
-        Returns:
-            Tuple of (predictions, variance)
+            Variance estimates (same shape as predictions), >= 0
 
         Raises:
-            ValueError: If fit_variance() has not been called
-        """
-        X_pred = self.predict(X, M)
-        X_var = self.get_variance(M)
-        return X_pred, X_var
-
-    def get_variance(self, M: np.ndarray) -> np.ndarray:
-        """
-        Get variance estimates for predictions using two-layer approach.
-
-        Args:
-            M: Binary mask
-
-        Returns:
-            Variance estimates
-
-        Raises:
-            ValueError: If fit_variance() has not been called
+            ValueError: If variance was not estimated during fit()
         """
         if not self.is_fitted:
             raise ValueError("Model must be fitted before getting variance")
 
-        if not self.is_variance_fitted:
+        if not self.has_variance:
             raise ValueError(
-                "Must call fit_variance() before getting variance estimates"
+                "Uncertainty quantification not enabled. "
+                "Use fit(X, M, estimate_variance=True) to enable."
             )
 
-        assert self.U is not None and self.V is not None
-
-        # Predict E[X] using variance models
-        X_struct_ex = self.structure_learner_ex.predict(self.U, self.V)
-        X_residual_ex = self.residual_learner_ex.predict(M)
+        X_struct_ex = self.structure_learner_ex.predict()
+        X_residual_ex = self.residual_learner_ex.predict()
         E_X = X_struct_ex + X_residual_ex
 
-        # Predict E[X²] using variance models
-        X_struct_ex2 = self.structure_learner_ex2.predict(self.U, self.V)
-        X_residual_ex2 = self.residual_learner_ex2.predict(M)
+        X_struct_ex2 = self.structure_learner_ex2.predict()
+        X_residual_ex2 = self.residual_learner_ex2.predict()
         E_X2 = X_struct_ex2 + X_residual_ex2
 
-        # Compute variance: Var(X) = E[X²] - (E[X])²
-        variance = E_X2 - (E_X**2)
+        variance = np.maximum(E_X2 - (E_X ** 2), 0.0)
 
-        # Ensure non-negative variance
-        variance = np.maximum(variance, 1e-8)
-
-        # Denormalize variance if needed
         if self.normalize and self.normalization_params is not None:
-            # Variance scales with the square of the scaling factor
-            if self.normalization_params["method"] == "standard":
-                variance *= self.normalization_params["std"] ** 2
-            elif self.normalization_params["method"] == "minmax":
-                scale = (
-                    self.normalization_params["max"] - self.normalization_params["min"]
-                )
-                variance *= scale**2
+            variance *= self.normalization_params["std"] ** 2
 
         return variance
 
     def get_confidence_interval(
-        self, X: np.ndarray, M: np.ndarray, confidence_level: float = 0.95
+        self, confidence_level: float = 0.95
     ) -> Tuple[np.ndarray, np.ndarray]:
         """
-        Predict confidence intervals.
+        Get conformally calibrated confidence intervals for predictions.
 
-        Requires both fit() and fit_variance() to have been called.
+        Uses a data-driven quantile q from held-out conformal scores instead
+        of the Gaussian z-score, providing distribution-free coverage.
 
         Args:
-            X: Input matrix
-            M: Binary mask
             confidence_level: Confidence level (e.g., 0.95 for 95% CI)
 
         Returns:
             Tuple of (lower_bound, upper_bound)
 
         Raises:
-            ValueError: If fit_variance() has not been called
+            ValueError: If variance was not estimated during fit()
         """
         if not self.is_fitted:
             raise ValueError("Model must be fitted before prediction")
 
-        if not self.is_variance_fitted:
+        if not self.has_variance:
             raise ValueError(
-                "Must call fit_variance() before computing confidence intervals"
+                "Uncertainty quantification not enabled. "
+                "Use fit(X, M, estimate_variance=True) to enable."
             )
 
-        X_pred = self.predict(X, M)
-        variance = self.get_variance(M)
+        if self.conformal_scores is None or len(self.conformal_scores) == 0:
+            raise ValueError("No conformal scores available for calibration.")
 
-        z_score = norm.ppf((1 + confidence_level) / 2)
+        X_pred = self.predict()
+        variance = self.get_variance()
+
+        q = float(np.percentile(self.conformal_scores, 100 * confidence_level))
 
         std_dev = np.sqrt(variance)
-        lower_bound = X_pred - z_score * std_dev
-        upper_bound = X_pred + z_score * std_dev
+        lower_bound = X_pred - q * std_dev
+        upper_bound = X_pred + q * std_dev
 
         return lower_bound, upper_bound
 
-    def get_feature_importance(self) -> Optional[np.ndarray]:
-        """
-        Get feature importance from structure learner.
-
-        Returns:
-            Feature importance array or None
-        """
-        if not self.is_fitted:
-            return None
-
-        return self.structure_learner_ex.get_feature_importance()
+    # ============================================================================
+    # Getter/Setter
+    # ============================================================================
 
     def get_structure_learner(self) -> "StructureLearner":
         """
@@ -355,14 +356,22 @@ class ProbabilisticMatrixCompletion:
         Returns:
             Structure learner
         """
-        from probmc.core.structured import IdentityStructureLearner, StructureLearner
-
-        # Handle identity learner (for ablation)
-        if self.structure_method == "identity":
-            return IdentityStructureLearner()
+        from probmc.core.structure import StructureLearner
 
         method_params = self.structured_params.get(self.structure_method, {})
         return StructureLearner.create(method=self.structure_method, **method_params)
+
+    def _get_rank(self) -> int:
+        """
+        Get rank from residual_params config.
+
+        Returns:
+            Rank value from config, defaulting to 10
+        """
+        method_params = self.residual_params.get(self.residual_method, {})
+        if isinstance(method_params, dict) and "rank" in method_params:
+            return method_params["rank"]
+        return 10
 
     def get_residual_learner(self) -> "ResidualLearner":
         """
@@ -372,29 +381,27 @@ class ProbabilisticMatrixCompletion:
             Residual learner
         """
         from probmc.core.residual import (
-            ALSResidualLearner,
-            BPMFResidualLearner,
-            IdentityResidualLearner,
-            PMFResidualLearner,
-            SVDResidualLearner,
+            IterativeSVDResidualLearner,
+            SGDResidualLearner,
         )
 
-        # Handle identity learner (for ablation)
-        if self.residual_method == "identity":
-            return IdentityResidualLearner()
-
         learner_map = {
-            "als": ALSResidualLearner,  # Revert to custom explicit ALS by default
-            "svd": SVDResidualLearner,
-            "pmf": PMFResidualLearner,
-            "bpmf": BPMFResidualLearner,
+            "iterative_svd": IterativeSVDResidualLearner,
+            "sgd": SGDResidualLearner,
         }
 
         if self.residual_method not in learner_map:
             raise ValueError(f"Unknown residual method: {self.residual_method}")
 
         learner_class = learner_map[self.residual_method]
-        return learner_class(rank=self.rank, **self.residual_params)
+        rank = self._get_rank()
+        method_params = self.residual_params.get(self.residual_method, {}).copy()
+        method_params.pop("rank", None)
+        return learner_class(rank=rank, **method_params)
+
+    # ============================================================================
+    # Storage
+    # ============================================================================
 
     def save(self, path: str) -> None:
         """
@@ -411,7 +418,6 @@ class ProbabilisticMatrixCompletion:
         model_state = {
             "structure_method": self.structure_method,
             "residual_method": self.residual_method,
-            "rank": self.rank,
             "structured_params": self.structured_params,
             "residual_params": self.residual_params,
             "normalize": self.normalize,
@@ -421,9 +427,10 @@ class ProbabilisticMatrixCompletion:
             "residual_learner_ex": self.residual_learner_ex,
             "structure_learner_ex2": self.structure_learner_ex2,
             "residual_learner_ex2": self.residual_learner_ex2,
-            "latent_factors": (self.U, self.V),
+            "conformal_scores": self.conformal_scores,
+            "calibration_method": self.calibration_method,
             "is_fitted": self.is_fitted,
-            "is_variance_fitted": self.is_variance_fitted,
+            "has_variance": self.has_variance,
         }
 
         with open(path, "wb") as f:
@@ -445,27 +452,23 @@ class ProbabilisticMatrixCompletion:
         with open(path, "rb") as f:
             model_state = pickle.load(f)
 
-        # Create new instance
         model = cls(
             structure_method=model_state["structure_method"],
             residual_method=model_state["residual_method"],
-            rank=model_state["rank"],
-            structured_params=model_state["structured_params"],
-            residual_params=model_state["residual_params"],
-            normalize=model_state["normalize"],
-            random_state=model_state["random_state"],
+            structured_params=model_state.get("structured_params", {}),
+            residual_params=model_state.get("residual_params", {}),
+            normalize=model_state.get("normalize", True),
+            random_state=model_state.get("random_state", None),
         )
 
-        # Restore state
         model.normalization_params = model_state["normalization_params"]
         model.structure_learner_ex = model_state["structure_learner_ex"]
         model.residual_learner_ex = model_state["residual_learner_ex"]
         model.structure_learner_ex2 = model_state["structure_learner_ex2"]
         model.residual_learner_ex2 = model_state["residual_learner_ex2"]
-        model.U, model.V = model_state["latent_factors"]
+        model.conformal_scores = model_state.get("conformal_scores", None)
+        model.calibration_method = model_state.get("calibration_method", "holdout")
         model.is_fitted = model_state["is_fitted"]
-        model.is_variance_fitted = model_state.get(
-            "is_variance_fitted", False
-        )  # Backward compatible
+        model.has_variance = model_state.get("has_variance", False)
 
         return model

@@ -1,3 +1,6 @@
+# macOS
+.DS_Store
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
@@ -201,6 +204,9 @@ cython_debug/
 
 # Downloaded datasets
 data/
+
+# Benchmark outputs
+results/
 
 # Cursor
 #  Cursor is an AI-powered code editor. `.cursorignore` specifies files/directories to
