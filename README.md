@@ -33,27 +33,6 @@ Datasets: MovieLens, Coat, Yahoo R3 (used by benchmarks).
 
 ## Quick Start
 
-### Core Commands
-
-```bash
-make install              # Install with baselines and dev tools
-make download-data        # Download datasets
-make test                 # Run all tests
-make test TEST=configs    # Run specific tests (configs|datasets|baselines|probmc|metrics)
-make run DATASET=path OPERATION=fill
-make run DATASET=path OPERATION=get-variance
-make benchmark TYPE=all   # Or TYPE=missingness_mcar_movielens, etc.
-make paper COMMAND=run SUITES=accuracy
-make paper COMMAND=postprocess MANIFEST=path
-make paper COMMAND=tables AGGREGATED=path SUMMARY=path
-make format               # Format code
-make check                # Lint
-make clean
-make clean-results
-```
-
-Run `make help` for full list.
-
 ### Python API
 
 ```python
