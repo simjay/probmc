@@ -8,8 +8,8 @@ import numpy as np
 import pytest
 
 from probmc.benchmarks.baselines import Baseline, get_baseline_class, list_baselines
-from probmc.datasets import generate_synthetic_data
-from probmc.experiments import Experiment
+from probmc.benchmarks.datasets import generate_synthetic_data
+from probmc.benchmarks.experiments import AccuracyExperiment
 
 
 @pytest.fixture
@@ -28,7 +28,7 @@ def test_baseline(method, test_data):
     config = {"method": method, "dataset": (X, M)}
 
     try:
-        exp = Experiment.from_config(config, random_state=42)
+        exp = AccuracyExperiment.from_config(config, random_state=42)
         result = exp.run(use_test_split=False)
 
         assert result is not None
@@ -103,7 +103,7 @@ def test_bpmf_uq(test_data):
 
 def test_uq_experiment_baseline_pmf(test_data):
     """UQExperiment baseline path: PMF produces valid UQ metrics."""
-    from probmc.experiments import UQExperiment
+    from probmc.benchmarks.experiments import UQExperiment
 
     X, M = test_data
     config = {"method": "pmf", "dataset": (X, M), "rank": 5, "max_iter": 20}
@@ -127,7 +127,7 @@ def test_uq_experiment_baseline_pmf(test_data):
 
 def test_uq_experiment_probmc(test_data):
     """UQExperiment ProbMC path: ProbMC produces valid UQ metrics."""
-    from probmc.experiments import UQExperiment
+    from probmc.benchmarks.experiments import UQExperiment
 
     X, M = test_data
     config = {

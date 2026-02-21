@@ -28,8 +28,7 @@ def locate_movielens(
         FileNotFoundError: If dataset not found
     """
     if data_dir is None:
-        # Get project root and use data/ directory
-        project_root = Path(__file__).parent.parent.parent
+        project_root = Path(__file__).parent.parent.parent.parent
         data_dir = str(project_root / "data" / "movielens")
 
     data_dir_path = Path(data_dir)

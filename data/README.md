@@ -38,7 +38,7 @@ probmc data download --all
   - `train.ascii`: Ratings for self-selected items (biased training set)
   - `test.ascii`: Ratings for random items (unbiased test set)
   - `propensities.ascii`: Learned propensities for IPS weighting
-- **Usage**: `from probmc.datasets import load_coat; X_train, M_train, X_test, M_test = load_coat()`
+- **Usage**: `from probmc.benchmarks.datasets import load_coat; X_train, M_train, X_test, M_test = load_coat()`
 - See `probmc/datasets/coat.py` for details
 
 ### Yahoo! R3
@@ -48,7 +48,7 @@ probmc data download --all
   - `user.txt`: Training set (self-selected items, MNAR)
   - `random.txt`: Test set (randomized exposure, unbiased)
   - `sampling_data.txt`: Additional sampling data
-- **Usage**: `from probmc.datasets import load_yahoo_r3; X, M = load_yahoo_r3(split='combined')`
+- **Usage**: `from probmc.benchmarks.datasets import load_yahoo_r3; X, M = load_yahoo_r3(split='combined')`
 - See `probmc/datasets/yahoo_r3.py` for details
 
 ### Synthetic

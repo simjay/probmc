@@ -30,7 +30,7 @@ def load_coat(
         where X is the ratings matrix and M is the binary mask (1 = observed)
     """
     if data_dir is None:
-        project_root = Path(__file__).parent.parent.parent
+        project_root = Path(__file__).parent.parent.parent.parent
         data_dir = str(project_root / "data" / "coat")
 
     data_dir_path = Path(data_dir)

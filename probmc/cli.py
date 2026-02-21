@@ -1,11 +1,8 @@
 import argparse
 import json
-import shutil
 import urllib.request
 import zipfile
 from pathlib import Path
-
-# Paper imports deferred to paper command handler (avoids seaborn/matplotlib for uq/benchmark)
 
 
 def _load_data_and_mask(
@@ -55,8 +52,7 @@ def run_fill(args) -> None:
         model = ProbabilisticMatrixCompletion.load(args.model)
     else:
         print(f"Training new model (structure={args.structure}, residual={args.residual})...")
-        from probmc.core.utils import build_residual_params
-        residual_params = build_residual_params(args.residual, rank=10)
+        residual_params = {args.residual: {"rank": 10}}
         model = ProbabilisticMatrixCompletion(
             structure_method=args.structure,
             residual_method=args.residual,
@@ -110,8 +106,7 @@ def run_get_variance(args) -> None:
             model.fit(X, M, estimate_variance=True, cv=args.cv)
     else:
         print(f"Training new model with variance (structure={args.structure}, residual={args.residual})...")
-        from probmc.core.utils import build_residual_params
-        residual_params = build_residual_params(args.residual, rank=10)
+        residual_params = {args.residual: {"rank": 10}}
         model = ProbabilisticMatrixCompletion(
             structure_method=args.structure,
             residual_method=args.residual,
@@ -205,51 +200,6 @@ def _download_movielens(data_dir: Path) -> None:
     print("MovieLens download complete!")
 
 
-
-
-# Map abstract paper-run suite names to config-derived benchmark types
-PAPER_SUITE_TO_BENCHMARKS: dict[str, list[str]] = {
-    "accuracy": [
-        "missingness_mcar_movielens",
-        "missingness_mar_movielens",
-        "missingness_mnar_coat",
-        "missingness_mnar_yahoo_r3",
-        "cold_start_cold_user_movielens",
-        "cold_start_cold_item_movielens",
-        "cold_start_cold_user_coat",
-        "cold_start_cold_item_coat",
-        "robustness_outliers_movielens",
-        "robustness_noise_movielens",
-        "robustness_sparse_movielens",
-    ],
-    "uq": [
-        "uq_movielens",
-        "uq_coat",
-        "uq_yahoo_r3",
-    ],
-}
-
-
-def _resolve_suites_to_benchmark_types(suites: list[str]) -> list[str]:
-    """Resolve abstract suite names to benchmark types. Unknown names treated as single type."""
-    from probmc.benchmarks.discovery import get_benchmark_types
-
-    valid = set(get_benchmark_types())
-    out: list[str] = []
-    for s in suites:
-        if s in PAPER_SUITE_TO_BENCHMARKS:
-            for t in PAPER_SUITE_TO_BENCHMARKS[s]:
-                if t in valid:
-                    out.append(t)
-        elif s in valid:
-            out.append(s)
-        else:
-            raise SystemExit(
-                f"Unknown suite or benchmark type: '{s}'. "
-                f"Use --suites with: {', '.join(sorted(PAPER_SUITE_TO_BENCHMARKS))} "
-                f"or a benchmark type from `probmc benchmark --help`."
-            )
-    return out
 
 
 def run_benchmark(
@@ -358,85 +308,6 @@ def main() -> None:
         help="Save raw experiment results (default: False, saves only comparison.csv and metadata.json)",
     )
 
-    # probmc paper run|postprocess|tables
-    p_paper = subparsers.add_parser("paper", help="Paper pipeline utilities")
-    paper_sub = p_paper.add_subparsers(dest="paper_cmd", required=True)
-
-    p_run = paper_sub.add_parser("run", help="Run paper benchmark suites")
-    p_run.add_argument(
-        "--suites",
-        default="accuracy",
-        help=(
-            "Comma-separated list: accuracy, uq; "
-            "or explicit benchmark types (e.g. missingness_mcar_movielens)"
-        ),
-    )
-    p_run.add_argument(
-        "--out",
-        default="results/paper_run",
-        help="Base output directory for the paper run",
-    )
-    p_run.add_argument("--overwrite", action="store_true")
-    p_run.add_argument(
-        "--save-raw",
-        action="store_true",
-        help="Save raw experiment results (result.json) for bootstrap CIs in postprocess",
-    )
-
-    p_post = paper_sub.add_parser("postprocess", help="Aggregate a paper run")
-    p_post.add_argument(
-        "--manifest",
-        required=True,
-        help="Path to paper_benchmark_manifest.json",
-    )
-    p_post.add_argument(
-        "--out",
-        default="results/paper_run/summary",
-        help="Output directory for aggregated results",
-    )
-    p_post.add_argument(
-        "--metrics",
-        default="rmse,mae",
-        help="Comma-separated list of metrics (default: rmse,mae)",
-    )
-    p_post.add_argument(
-        "--bootstrap",
-        action="store_true",
-        help="Use bootstrap CIs instead of z-based CIs for raw metrics",
-    )
-
-    p_tables = paper_sub.add_parser("tables", help="Generate LaTeX tables")
-    p_tables.add_argument(
-        "--aggregated",
-        required=True,
-        help="Path to aggregated_comparisons.csv",
-    )
-    p_tables.add_argument(
-        "--summary",
-        required=True,
-        help="Path to probmc_vs_best.csv",
-    )
-    p_tables.add_argument(
-        "--out",
-        default="results/paper_run/tables",
-        help="Directory to write LaTeX tables",
-    )
-    p_tables.add_argument(
-        "--metrics",
-        default="rmse,mae",
-        help="Comma-separated metrics for per-suite tables",
-    )
-    p_tables.add_argument(
-        "--bundle",
-        action="store_true",
-        help="Bundle tables/summary/figures into a tar.gz",
-    )
-    p_tables.add_argument(
-        "--bundle-dir",
-        default="results/paper_run/paper_output",
-        help="Bundle destination directory",
-    )
-
     # probmc data download
     p_data = subparsers.add_parser("data", help="Data utilities")
     data_sub = p_data.add_subparsers(dest="data_cmd", required=True)
@@ -466,123 +337,6 @@ def main() -> None:
             n_repeats=args.n_repeats,
             save_raw=args.save_raw,
         )
-    elif args.command == "paper":
-        if args.paper_cmd == "run":
-            from datetime import datetime
-
-            raw = [s.strip() for s in args.suites.split(",") if s.strip()]
-            types = _resolve_suites_to_benchmark_types(raw)
-            base = Path(args.out)
-            run_dir = base / f"run_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
-            if run_dir.exists() and not args.overwrite:
-                raise SystemExit(f"{run_dir} exists. Use --overwrite to replace.")
-            run_dir.mkdir(parents=True, exist_ok=True)
-            manifest: dict[str, dict] = {
-                "run_timestamp": datetime.now().isoformat(),
-                "output_dir": str(run_dir),
-                "suites": {},
-            }
-            for btype in types:
-                suite_out = run_dir / btype
-                suite_out.mkdir(parents=True, exist_ok=True)
-                result = run_benchmark(
-                    benchmark_type=btype,
-                    output_dir=str(suite_out),
-                    n_repeats=5,
-                    save_raw=args.save_raw,
-                )
-                comparison_file = suite_out / "comparison.csv"
-                metadata_file = suite_out / "metadata.json"
-                manifest["suites"][btype] = {
-                    "suite": btype,
-                    "benchmark": result.name,
-                    "comparison_file": str(comparison_file),
-                    "metadata_file": str(metadata_file),
-                    "best_method": result.get_best_method(),
-                }
-            manifest_path = run_dir / "paper_benchmark_manifest.json"
-            manifest_path.write_text(json.dumps(manifest, indent=2))
-            print(f"Paper benchmark run completed. Manifest: {manifest_path}")
-        elif args.paper_cmd == "postprocess":
-            from probmc.paper.aggregation import (
-                SuiteSummary,
-                aggregate_summaries,
-                compute_confidence_intervals_bootstrap,
-                compute_metric_confidence_intervals,
-                compute_probmc_deltas,
-                compute_statistical_tests,
-                load_raw_metrics,
-                save_outputs,
-            )
-            manifest = json.loads(Path(args.manifest).read_text())
-            summaries: list[SuiteSummary] = []
-            suites_info = manifest.get("suites", {})
-            for suite, data in suites_info.items():
-                summaries.append(
-                    SuiteSummary(
-                        suite=suite,
-                        comparison_path=Path(data["comparison_file"]),
-                    )
-                )
-            aggregated_df = aggregate_summaries(summaries)
-            metrics = [m.strip() for m in args.metrics.split(",") if m.strip()]
-            summary_df = compute_probmc_deltas(aggregated_df, metrics=metrics)
-            raw_metrics_df = load_raw_metrics(summaries, metrics)
-            if not raw_metrics_df.empty:
-                ci_df = (
-                    compute_confidence_intervals_bootstrap(raw_metrics_df)
-                    if args.bootstrap
-                    else compute_metric_confidence_intervals(raw_metrics_df)
-                )
-            else:
-                ci_df = None
-            stats_df = (
-                compute_statistical_tests(raw_metrics_df)
-                if not raw_metrics_df.empty
-                else None
-            )
-            out = Path(args.out)
-            save_outputs(aggregated_df, summary_df, out, ci_df, stats_df)
-            print(f"Post-processing complete. Outputs in {out}")
-        elif args.paper_cmd == "tables":
-            import pandas as pd
-
-            out = Path(args.out)
-            out.mkdir(parents=True, exist_ok=True)
-            aggregated = pd.read_csv(args.aggregated)
-            summary = pd.read_csv(args.summary)
-            # Write basic tables
-            aggregated.to_latex(
-                out / "aggregated_comparisons.tex",
-                index=False,
-                caption="Benchmark comparisons across suites.",
-                label="tab:aggregated_comparisons",
-                float_format="%.3f",
-                escape=False,
-            )
-            summary.to_latex(
-                out / "probmc_vs_best.tex",
-                index=False,
-                caption="ProbMC versus best baseline across suites.",
-                label="tab:probmc_vs_best",
-                float_format="%.3f",
-                escape=False,
-            )
-            if args.bundle:
-                bundle_dir = Path(args.bundle_dir)
-                bundle_dir.mkdir(parents=True, exist_ok=True)
-                shutil.copytree(out, bundle_dir / "tables", dirs_exist_ok=True)
-                summary_dir = out.parent / "summary"
-                if summary_dir.exists():
-                    shutil.copytree(
-                        summary_dir, bundle_dir / "summary", dirs_exist_ok=True
-                    )
-                archive_path = bundle_dir.parent / "paper_output"
-                shutil.make_archive(str(archive_path), "gztar", bundle_dir)
-                print(f"Bundled paper artifacts: {archive_path.with_suffix('.tar.gz')}")
-            print(f"LaTeX tables written to {out}")
-        else:
-            raise SystemExit(f"Unknown paper subcommand: {args.paper_cmd}")
     elif args.command == "data":
         if args.data_cmd == "download":
             datasets_to_download = []

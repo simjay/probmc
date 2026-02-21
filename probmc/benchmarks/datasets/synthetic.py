@@ -186,4 +186,3 @@ def generate_synthetic_data(
     
     # 3. Return (X, M)
     return X, M
-

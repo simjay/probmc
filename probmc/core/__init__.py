@@ -15,7 +15,6 @@ from probmc.core.structure import (
 )
 from probmc.core.utils import (
     denormalize_matrix,
-    initialize_latent_factors,
     normalize_matrix,
     validate_inputs,
 )
@@ -45,7 +44,6 @@ __all__ = [
     "validate_inputs",
     "normalize_matrix",
     "denormalize_matrix",
-    "initialize_latent_factors",
     "split_k_folds",
     "split_train_test",
     "bootstrap_ci",

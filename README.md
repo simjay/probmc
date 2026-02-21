@@ -20,10 +20,15 @@ ProbMC implements a two-layer approach to matrix completion:
 ```bash
 git clone https://github.com/simjay/probmc.git
 cd probmc
-make install              # Installs with baselines and dev tools
+
+# Core only (model, prediction, UQ)
+pip install -e .
+
+# Full install with benchmarks, baselines, and dev tools
+pip install -e ".[research]"
 ```
 
-### Download Datasets
+### Download Datasets (research only)
 
 ```bash
 make download-data
@@ -39,9 +44,9 @@ Datasets: MovieLens, Coat, Yahoo R3 (used by benchmarks).
 import numpy as np
 from probmc.core.model import ProbabilisticMatrixCompletion
 from probmc.core.split import split_train_test
-from probmc.datasets import load_movielens
+from probmc.benchmarks.datasets import load_movielens
 
-# Load real dataset
+# Load real dataset (requires research install)
 X, M = load_movielens('100k', min_ratings=10)
 
 # Hold out 20% of observed entries for evaluation
@@ -156,7 +161,7 @@ X_var = loaded_model.get_variance()
 Synthetic data with configurable MCAR/MAR/MNAR patterns is available for testing and experimentation. Benchmarks use real datasets only.
 
 ```python
-from probmc.datasets.synthetic import generate_synthetic_data
+from probmc.benchmarks.datasets.synthetic import generate_synthetic_data
 
 # MCAR, MAR, MNAR patterns for unit tests or experimentation
 X_mcar, M_mcar = generate_synthetic_data(n_rows=100, n_cols=50, pattern='mcar', missing_ratio=0.3)
@@ -167,7 +172,7 @@ X_mnar, M_mnar = generate_synthetic_data(n_rows=100, n_cols=50, pattern='mnar', 
 ### MovieLens Dataset
 
 ```python
-from probmc.datasets.movielens import load_movielens
+from probmc.benchmarks.datasets import load_movielens
 
 # Load MovieLens data
 X, M = load_movielens(size='100k', min_ratings=10)

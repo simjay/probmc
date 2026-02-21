@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 from tqdm import tqdm
 
-from probmc.experiments import Experiment, ExperimentResult
+from probmc.benchmarks.experiments import AccuracyExperiment, ExperimentResult
 
 # Metadata keys used for grouping in comparison DataFrame (must match Experiment metadata extract)
 _METADATA_GROUP_COLS = [
@@ -67,7 +67,7 @@ class Benchmark:
     Example::
 
         from probmc.benchmarks import Benchmark
-        from probmc.datasets import load_movielens
+        from probmc.benchmarks.datasets import load_movielens
 
         X, M = load_movielens('100k')
 
@@ -126,14 +126,14 @@ class Benchmark:
         # Run all experiments
         all_results: List[ExperimentResult] = []
         for exp_config in self.experiments:
-            exp0 = Experiment.from_config(exp_config, random_state=self.random_state)
+            exp0 = AccuracyExperiment.from_config(exp_config, random_state=self.random_state)
             display_name = exp0.name
             with tqdm(
                 total=self.n_repeats, desc=display_name, unit="repeat"
             ) as pbar:
                 for repeat_idx in range(self.n_repeats):
                     exp_random_state = self.random_state + repeat_idx
-                    exp = Experiment.from_config(
+                    exp = AccuracyExperiment.from_config(
                         exp_config, random_state=exp_random_state
                     )
                     result = exp.run()
@@ -307,7 +307,7 @@ class Benchmark:
     @staticmethod
     def load_dataset(dataset_config: Dict[str, Any]) -> Tuple[np.ndarray, np.ndarray]:
         """
-        Load dataset using existing loaders from probmc.datasets.
+        Load dataset using existing loaders from probmc.benchmarks.datasets.
 
         Args:
             dataset_config: Dataset configuration dictionary with 'type' key
@@ -318,15 +318,15 @@ class Benchmark:
         dataset_type = dataset_config.get("type")
         
         if dataset_type == "movielens":
-            from probmc.datasets import load_movielens
+            from probmc.benchmarks.datasets import load_movielens
             return load_movielens(dataset_config["name"])
         
         elif dataset_type == "coat":
-            from probmc.datasets import load_coat_combined
+            from probmc.benchmarks.datasets import load_coat_combined
             return load_coat_combined()
         
         elif dataset_type == "yahoo_r3":
-            from probmc.datasets import load_yahoo_r3
+            from probmc.benchmarks.datasets import load_yahoo_r3
             split = dataset_config.get("split", "combined")
             return load_yahoo_r3(split=split)
         
@@ -352,11 +352,11 @@ class Benchmark:
         dataset_type = dataset_config.get("type")
 
         if dataset_type == "coat":
-            from probmc.datasets import load_coat
+            from probmc.benchmarks.datasets import load_coat
             return load_coat()
 
         elif dataset_type == "yahoo_r3":
-            from probmc.datasets import load_yahoo_r3_train_test
+            from probmc.benchmarks.datasets import load_yahoo_r3_train_test
             return load_yahoo_r3_train_test()
 
         else:

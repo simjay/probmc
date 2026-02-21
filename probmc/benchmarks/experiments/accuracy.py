@@ -10,9 +10,8 @@ import numpy as np
 
 from probmc.core.metrics import compute_all_metrics
 from probmc.core.model import ProbabilisticMatrixCompletion
-from probmc.core.utils import build_residual_params
 
-from probmc.experiments.base import BaseExperiment, ExperimentResult
+from probmc.benchmarks.experiments.base import BaseExperiment, ExperimentResult
 
 
 class AccuracyExperiment(BaseExperiment):
@@ -96,7 +95,7 @@ class AccuracyExperiment(BaseExperiment):
             self.residual_method = config.get("residual")
             self.is_baseline = False
             self.settings = {}
-            for key in ["rank", "normalize", "estimate_variance", "cv", "max_iter", "tol", "sigma_sq", "closed_form", "lr", "lambda_reg", "biased"]:
+            for key in ["rank", "normalize", "estimate_variance", "cv", "max_iter", "closed_form", "lr", "lambda_reg", "n_iter", "biased"]:
                 if key in config:
                     self.settings[key] = config[key]
 
@@ -144,15 +143,24 @@ class AccuracyExperiment(BaseExperiment):
             normalize = self.settings.get("normalize", True)
             estimate_variance = self.settings.get("estimate_variance", False)
             rank = self.settings.get("rank", 10)
-            # Collect residual-method-specific extra params (e.g. lr, max_iter for SGD)
             residual_extra: Dict[str, Any] = {}
+            als_keys = {"n_iter", "lambda_reg"}
             for k in ("max_iter", "lr", "lambda_reg", "biased"):
                 if k in self.settings:
+                    if self.structure_method == "als" and k in als_keys:
+                        continue
                     residual_extra[k] = self.settings[k]
-            residual_params = build_residual_params(self.residual_method, rank=rank, **residual_extra)
+            residual_params = {self.residual_method: {"rank": rank, **residual_extra}}
             structured_params: Dict[str, Any] = {}
             if self.structure_method == "linear" and "closed_form" in self.settings:
                 structured_params["linear"] = {"closed_form": self.settings["closed_form"]}
+            elif self.structure_method == "als":
+                als_params = {}
+                for k in ("n_iter", "lambda_reg"):
+                    if k in self.settings:
+                        als_params[k] = self.settings[k]
+                if als_params:
+                    structured_params["als"] = als_params
             model = ProbabilisticMatrixCompletion(
                 structure_method=self.structure_method,
                 residual_method=self.residual_method,
@@ -242,4 +250,3 @@ class AccuracyExperiment(BaseExperiment):
             "n_train": n_train,
             "n_test": n_test,
         }
-

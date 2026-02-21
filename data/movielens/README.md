@@ -67,7 +67,7 @@ data/movielens/
 Load MovieLens dataset in Python:
 
 ```python
-from probmc.datasets import load_movielens
+from probmc.benchmarks.datasets import load_movielens
 
 # Load 100K dataset (default)
 X, M = load_movielens('100k')

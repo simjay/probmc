@@ -14,7 +14,7 @@ def random_state():
 @pytest.fixture
 def synthetic_data_small(random_state):
     """Small synthetic dataset for testing."""
-    from probmc.datasets.synthetic import generate_synthetic_data
+    from probmc.benchmarks.datasets.synthetic import generate_synthetic_data
 
     X_true, M = generate_synthetic_data(
         n_rows=20,

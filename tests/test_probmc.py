@@ -114,7 +114,7 @@ class TestProbMCModelFitPredict:
 
     def test_probmc_experiment_works(self, synthetic_data_small, random_state):
         """Test end-to-end experiment."""
-        from probmc.experiments import Experiment
+        from probmc.benchmarks.experiments import AccuracyExperiment
 
         X_true, M = synthetic_data_small
 
@@ -125,7 +125,7 @@ class TestProbMCModelFitPredict:
             "rank": 3,
         }
 
-        exp = Experiment.from_config(config, random_state=random_state)
+        exp = AccuracyExperiment.from_config(config, random_state=random_state)
         result = exp.run(use_test_split=False)
 
         assert result is not None

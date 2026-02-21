@@ -143,16 +143,3 @@ def initialize_latent_factors(
     return U, V
 
 
-def build_residual_params(residual_method: str, rank: int = 10, **extra: Any) -> Dict[str, Dict[str, Any]]:
-    """
-    Build residual_params dict for ProbMC model.
-
-    Args:
-        residual_method: Name of residual method (e.g., 'iterative_svd', 'sgd')
-        rank: Rank for the residual method
-        **extra: Additional method-specific parameters (e.g., lr, max_iter for SGD)
-
-    Returns:
-        Dictionary structured as {method: {params}} for residual_params
-    """
-    return {residual_method: {"rank": rank, **extra}}

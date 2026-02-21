@@ -1,7 +1,7 @@
 # ProbMC Framework Makefile
 # Provides convenient commands for running, experimenting, and managing the framework
 
-.PHONY: help run benchmark benchmark-accuracy paper clean clean-results install test test-cov format check lint download-data
+.PHONY: help run benchmark benchmark-accuracy clean clean-results install test test-cov format check lint download-data
 
 # Default target
 help:
@@ -18,11 +18,6 @@ help:
 	@echo "    - Use N_REPEATS=1 for a quick smoke test"
 	@echo "    - Run 'python -m probmc.cli benchmark --help' for the full list"
 	@echo "  make benchmark-accuracy          - Run all accuracy benchmarks"
-	@echo ""
-	@echo "Paper Resources:"
-	@echo "  make paper COMMAND=run [SUITES=accuracy,uq] [OUT=...]"
-	@echo "  make paper COMMAND=postprocess MANIFEST=path [OUT=...]"
-	@echo "  make paper COMMAND=tables AGGREGATED=path SUMMARY=path [OUT=...]"
 	@echo ""
 	@echo "Development:"
 	@echo "  make install     				- Install package in development mode"
@@ -124,46 +119,6 @@ benchmark:
 		python -m probmc.cli benchmark $$TYPE \
 			$$([ -n "$(N_REPEATS)" ] && echo "--n-repeats $(N_REPEATS)") \
 			--out $$OUT/$$TYPE; \
-	fi
-
-# Paper resource generation
-paper:
-	@if [ -z "$(COMMAND)" ]; then \
-		echo "Error: COMMAND variable is required"; \
-		echo "Usage: make paper COMMAND=run|postprocess|tables [ARGS...]"; \
-		exit 1; \
-	fi
-	@if [ "$(COMMAND)" = "run" ]; then \
-		SUITES=$${SUITES:-accuracy}; \
-		OUT=$${OUT:-results/paper_run}; \
-		python -m probmc.cli paper run --suites $$SUITES --out $$OUT \
-			$$([ -n "$(OVERWRITE)" ] && echo "--overwrite") \
-			$$([ -n "$(SAVE_RAW)" ] && echo "--save-raw"); \
-	elif [ "$(COMMAND)" = "postprocess" ]; then \
-		if [ -z "$(MANIFEST)" ]; then \
-			echo "Error: MANIFEST variable is required for postprocess"; \
-			exit 1; \
-		fi; \
-		OUT=$${OUT:-results/paper_run/summary}; \
-		python -m probmc.cli paper postprocess --manifest $(MANIFEST) --out $$OUT \
-			$$([ -n "$(METRICS)" ] && echo "--metrics $(METRICS)") \
-			$$([ -n "$(BOOTSTRAP)" ] && echo "--bootstrap"); \
-	elif [ "$(COMMAND)" = "tables" ]; then \
-		if [ -z "$(AGGREGATED)" ] || [ -z "$(SUMMARY)" ]; then \
-			echo "Error: AGGREGATED and SUMMARY variables are required for tables"; \
-			exit 1; \
-		fi; \
-		OUT=$${OUT:-results/paper_run/tables}; \
-		python -m probmc.cli paper tables \
-			--aggregated $(AGGREGATED) \
-			--summary $(SUMMARY) \
-			--out $$OUT \
-			$$([ -n "$(METRICS)" ] && echo "--metrics $(METRICS)") \
-			$$([ -n "$(BUNDLE)" ] && echo "--bundle"); \
-	else \
-		echo "Error: Unknown COMMAND: $(COMMAND)"; \
-		echo "Valid commands: run, postprocess, tables"; \
-		exit 1; \
 	fi
 
 # Convenience: run all accuracy benchmarks

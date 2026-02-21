@@ -32,8 +32,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# Everything needed for benchmarks/ (baselines, datasets, experiments, suites)
 research = [
-    # Visualization (paper pipeline)
+    # Visualization
     "matplotlib==3.10.3",
     "seaborn==0.13.2",
     # Baseline libraries
@@ -43,7 +44,7 @@ research = [
     "scikit-surprise==1.1.4",
     "cornac>=2.0.0",
     "smurff>=0.9.0",
-    # Data and utilities
+    # Dataset utilities
     "pyampute==0.0.3",
     "kagglehub==0.3.13",
     # Development tools

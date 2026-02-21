@@ -32,7 +32,7 @@ def load_yahoo_r3(
         Tuple of (X, M) where X is the ratings matrix and M is the binary mask (1 = observed)
     """
     if data_dir is None:
-        project_root = Path(__file__).parent.parent.parent
+        project_root = Path(__file__).parent.parent.parent.parent
         data_dir = str(project_root / "data" / "yahoo_r3")
 
     data_dir_path = Path(data_dir)

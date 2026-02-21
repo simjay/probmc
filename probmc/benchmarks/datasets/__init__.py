@@ -2,14 +2,14 @@
 Dataset loaders for ProbMC experiments and benchmarks.
 """
 
-from probmc.datasets.coat import load_coat, load_coat_combined
-from probmc.datasets.movielens import load_movielens
-from probmc.datasets.synthetic import (
+from probmc.benchmarks.datasets.coat import load_coat, load_coat_combined
+from probmc.benchmarks.datasets.movielens import load_movielens
+from probmc.benchmarks.datasets.synthetic import (
     apply_missingness_pattern,
     generate_synthetic_data,
     generate_synthetic_matrix,
 )
-from probmc.datasets.yahoo_r3 import load_yahoo_r3, load_yahoo_r3_train_test
+from probmc.benchmarks.datasets.yahoo_r3 import load_yahoo_r3, load_yahoo_r3_train_test
 
 __all__ = [
     "load_movielens",
