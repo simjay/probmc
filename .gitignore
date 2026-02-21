@@ -202,6 +202,9 @@ cython_debug/
 # PyPI configuration file
 .pypirc
 
+# Downloaded datasets
+data/
+
 # Benchmark outputs
 results/
 
