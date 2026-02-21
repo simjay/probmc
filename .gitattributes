@@ -1,3 +1,15 @@
 data/yahoo_r3 filter=lfs diff=lfs merge=lfs -text
 data/coat/ filter=lfs diff=lfs merge=lfs -text
 data/movielens/ filter=lfs diff=lfs merge=lfs -text
+data/movielens/ml-10M100K filter=lfs diff=lfs merge=lfs -text
+data/movielens/ml-1m filter=lfs diff=lfs merge=lfs -text
+data/movielens/ml-latest-small filter=lfs diff=lfs merge=lfs -text
+data/movielens/README.md filter=lfs diff=lfs merge=lfs -text
+data/coat/propensities.ascii filter=lfs diff=lfs merge=lfs -text
+data/coat/README.txt filter=lfs diff=lfs merge=lfs -text
+data/coat/test.ascii filter=lfs diff=lfs merge=lfs -text
+data/coat/train.ascii filter=lfs diff=lfs merge=lfs -text
+data/coat/user_item_features filter=lfs diff=lfs merge=lfs -text
+data/yahoo_r3/random.txt filter=lfs diff=lfs merge=lfs -text
+data/yahoo_r3/sampling_data.txt filter=lfs diff=lfs merge=lfs -text
+data/yahoo_r3/user.txt filter=lfs diff=lfs merge=lfs -text
