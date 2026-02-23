@@ -27,15 +27,12 @@ def test_baseline(method, test_data):
     X, M = test_data
     config = {"method": method, "dataset": (X, M)}
 
-    try:
-        exp = AccuracyExperiment.from_config(config, random_state=42)
-        result = exp.run(use_test_split=False)
+    exp = AccuracyExperiment.from_config(config, random_state=42)
+    result = exp.run(use_test_split=False)
 
-        assert result is not None
-        assert "rmse" in result.metrics
-        assert np.isfinite(result.metrics["rmse"])
-    except Exception as e:
-        pytest.fail(f"Baseline '{method}' failed: {e}")
+    assert result is not None
+    assert "rmse" in result.metrics
+    assert np.isfinite(result.metrics["rmse"])
 
 
 # ---------------------------------------------------------------------------
@@ -132,10 +129,9 @@ def test_uq_experiment_probmc(test_data):
     X, M = test_data
     config = {
         "dataset": (X, M),
-        "structure": "linear",
-        "residual": "iterative_svd",
+        "structure": {"method": "linear"},
+        "residual": {"method": "iterative_svd", "max_iter": 5},
         "rank": 5,
-        "max_iter": 5,
     }
     exp = UQExperiment.from_config(config, random_state=42)
     result = exp.run(use_test_split=False)

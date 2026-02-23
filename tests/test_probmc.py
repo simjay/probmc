@@ -119,8 +119,8 @@ class TestProbMCModelFitPredict:
         X_true, M = synthetic_data_small
 
         config = {
-            "structure": "linear",
-            "residual": "iterative_svd",
+            "structure": {"method": "linear"},
+            "residual": {"method": "iterative_svd"},
             "dataset": (X_true, M),
             "rank": 3,
         }

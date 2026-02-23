@@ -10,6 +10,7 @@ from probmc.core.residual import (
 )
 from probmc.core.structure import (
     ALSStructureLearner,
+    IPSLinearStructureLearner,
     LinearStructureLearner,
     StructureLearner,
 )
@@ -18,6 +19,7 @@ from probmc.core.utils import (
     normalize_matrix,
     validate_inputs,
 )
+from probmc.core.propensity import estimate_propensities
 from probmc.core.split import split_k_folds, split_train_test
 from probmc.core.metrics import (
     bootstrap_ci,
@@ -41,9 +43,11 @@ __all__ = [
     "StructureLearner",
     "LinearStructureLearner",
     "ALSStructureLearner",
+    "IPSLinearStructureLearner",
     "validate_inputs",
     "normalize_matrix",
     "denormalize_matrix",
+    "estimate_propensities",
     "split_k_folds",
     "split_train_test",
     "bootstrap_ci",

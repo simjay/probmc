@@ -33,8 +33,10 @@ def normalize_matrix(
     else:
         finite = np.isfinite(X)
         values = X[finite] if not np.all(finite) else X.ravel()
+
     mean = float(np.mean(values))
     std = float(np.std(values))
+
     X_norm = (X - mean) / (std + 1e-8)
     params = {"mean": mean, "std": std}
     return X_norm, params

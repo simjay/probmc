@@ -71,27 +71,18 @@ def build_probmc_experiment(
     """
     Build ProbMC experiment configuration.
 
-    extra_params can include runtime (test_mask, estimate_variance) and metadata
+    extra_params can include runtime (test_mask, W, estimate_variance) and metadata
     (missingness_type, corruption_type, corruption_ratio) for labeling/grouping.
 
     Args:
-        probmc_config: Single ProbMC config dict (from get_probmc_configs(benchmark_config))
+        probmc_config: Single nested ProbMC config dict (structure/residual are dicts).
         dataset: Tuple of (X, M) where X is data matrix and M is mask
         **extra_params: Additional parameters to add to the experiment
 
     Returns:
         Experiment configuration dictionary
     """
-    structure = probmc_config.get("structure", "linear")
-    residual = probmc_config.get("residual", "iterative_svd")
-    rest = {k: v for k, v in probmc_config.items() if k not in ("structure", "residual")}
-    return {
-        "structure": structure,
-        "residual": residual,
-        "dataset": dataset,
-        **rest,
-        **extra_params,
-    }
+    return {**probmc_config, "dataset": dataset, **extra_params}
 
 
 def build_all_probmc_experiments(

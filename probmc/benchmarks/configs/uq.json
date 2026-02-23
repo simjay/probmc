@@ -5,92 +5,60 @@
   },
   "probmc": [
     {
-      "structure": "linear",
-      "residual": "iterative_svd",
+      "structure": {"method": "linear", "closed_form": true},
+      "residual": {"method": "iterative_svd", "max_iter": 50},
       "rank": 10,
-      "normalize": true,
       "estimate_variance": true,
-      "cv": false,
-      "max_iter": 50,
-      "closed_form": true
+      "cv": false
     },
     {
-      "structure": "linear",
-      "residual": "iterative_svd",
+      "structure": {"method": "linear", "closed_form": true},
+      "residual": {"method": "iterative_svd", "max_iter": 50},
       "rank": 10,
-      "normalize": true,
       "estimate_variance": true,
-      "cv": true,
-      "max_iter": 50,
-      "closed_form": true
+      "cv": true
     },
     {
-      "structure": "als",
-      "residual": "iterative_svd",
+      "structure": {"method": "als", "n_iter": 15, "lambda_reg": 0.1},
+      "residual": {"method": "iterative_svd", "max_iter": 50},
       "rank": 10,
-      "normalize": true,
       "estimate_variance": true,
-      "cv": false,
-      "max_iter": 50,
-      "n_iter": 15,
-      "lambda_reg": 0.1
+      "cv": false
     },
     {
-      "structure": "als",
-      "residual": "iterative_svd",
+      "structure": {"method": "als", "n_iter": 15, "lambda_reg": 0.1},
+      "residual": {"method": "iterative_svd", "max_iter": 50},
       "rank": 10,
-      "normalize": true,
       "estimate_variance": true,
-      "cv": true,
-      "max_iter": 50,
-      "n_iter": 15,
-      "lambda_reg": 0.1
+      "cv": true
     },
     {
-      "structure": "linear",
-      "residual": "sgd",
+      "structure": {"method": "linear", "closed_form": true},
+      "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
       "rank": 10,
-      "normalize": true,
       "estimate_variance": true,
-      "cv": false,
-      "max_iter": 100,
-      "lr": 0.01,
-      "closed_form": true
+      "cv": false
     },
     {
-      "structure": "linear",
-      "residual": "sgd",
+      "structure": {"method": "linear", "closed_form": true},
+      "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
       "rank": 10,
-      "normalize": true,
       "estimate_variance": true,
-      "cv": true,
-      "max_iter": 100,
-      "lr": 0.01,
-      "closed_form": true
+      "cv": true
     },
     {
-      "structure": "als",
-      "residual": "sgd",
+      "structure": {"method": "als", "n_iter": 15, "lambda_reg": 0.1},
+      "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
       "rank": 10,
-      "normalize": true,
       "estimate_variance": true,
-      "cv": false,
-      "max_iter": 100,
-      "lr": 0.01,
-      "n_iter": 15,
-      "lambda_reg": 0.1
+      "cv": false
     },
     {
-      "structure": "als",
-      "residual": "sgd",
+      "structure": {"method": "als", "n_iter": 15, "lambda_reg": 0.1},
+      "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
       "rank": 10,
-      "normalize": true,
       "estimate_variance": true,
-      "cv": true,
-      "max_iter": 100,
-      "lr": 0.01,
-      "n_iter": 15,
-      "lambda_reg": 0.1
+      "cv": true
     }
   ],
   "benchmarks": {
@@ -106,14 +74,186 @@
       "dataset": {"type": "coat"},
       "eval_type": "uncertainty",
       "baseline_methods": ["pmf", "bpmf"],
-      "estimate_variance": true
+      "estimate_variance": true,
+      "probmc": [
+        {
+          "structure": {"method": "linear", "closed_form": true},
+          "residual": {"method": "iterative_svd", "max_iter": 50},
+          "rank": 10,
+          "estimate_variance": true,
+          "cv": false
+        },
+        {
+          "structure": {"method": "linear", "closed_form": true},
+          "residual": {"method": "iterative_svd", "max_iter": 50},
+          "rank": 10,
+          "estimate_variance": true,
+          "cv": true
+        },
+        {
+          "structure": {"method": "als", "n_iter": 15, "lambda_reg": 0.1},
+          "residual": {"method": "iterative_svd", "max_iter": 50},
+          "rank": 10,
+          "estimate_variance": true,
+          "cv": false
+        },
+        {
+          "structure": {"method": "als", "n_iter": 15, "lambda_reg": 0.1},
+          "residual": {"method": "iterative_svd", "max_iter": 50},
+          "rank": 10,
+          "estimate_variance": true,
+          "cv": true
+        },
+        {
+          "structure": {"method": "linear", "closed_form": true},
+          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
+          "rank": 10,
+          "estimate_variance": true,
+          "cv": false
+        },
+        {
+          "structure": {"method": "linear", "closed_form": true},
+          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
+          "rank": 10,
+          "estimate_variance": true,
+          "cv": true
+        },
+        {
+          "structure": {"method": "als", "n_iter": 15, "lambda_reg": 0.1},
+          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
+          "rank": 10,
+          "estimate_variance": true,
+          "cv": false
+        },
+        {
+          "structure": {"method": "als", "n_iter": 15, "lambda_reg": 0.1},
+          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
+          "rank": 10,
+          "estimate_variance": true,
+          "cv": true
+        },
+        {
+          "structure": {"method": "ips_linear", "closed_form": true},
+          "residual": {"method": "iterative_svd", "max_iter": 50},
+          "rank": 10,
+          "estimate_variance": true,
+          "cv": false
+        },
+        {
+          "structure": {"method": "ips_linear", "closed_form": true},
+          "residual": {"method": "iterative_svd", "max_iter": 50},
+          "rank": 10,
+          "estimate_variance": true,
+          "cv": true
+        },
+        {
+          "structure": {"method": "ips_linear", "closed_form": true},
+          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
+          "rank": 10,
+          "estimate_variance": true,
+          "cv": false
+        },
+        {
+          "structure": {"method": "ips_linear", "closed_form": true},
+          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
+          "rank": 10,
+          "estimate_variance": true,
+          "cv": true
+        }
+      ]
     },
     "uq_yahoo_r3": {
       "suite": "uq",
       "dataset": {"type": "yahoo_r3", "split": "combined"},
       "eval_type": "uncertainty",
       "baseline_methods": ["pmf", "bpmf"],
-      "estimate_variance": true
+      "estimate_variance": true,
+      "probmc": [
+        {
+          "structure": {"method": "linear", "closed_form": true},
+          "residual": {"method": "iterative_svd", "max_iter": 50},
+          "rank": 10,
+          "estimate_variance": true,
+          "cv": false
+        },
+        {
+          "structure": {"method": "linear", "closed_form": true},
+          "residual": {"method": "iterative_svd", "max_iter": 50},
+          "rank": 10,
+          "estimate_variance": true,
+          "cv": true
+        },
+        {
+          "structure": {"method": "als", "n_iter": 15, "lambda_reg": 0.1},
+          "residual": {"method": "iterative_svd", "max_iter": 50},
+          "rank": 10,
+          "estimate_variance": true,
+          "cv": false
+        },
+        {
+          "structure": {"method": "als", "n_iter": 15, "lambda_reg": 0.1},
+          "residual": {"method": "iterative_svd", "max_iter": 50},
+          "rank": 10,
+          "estimate_variance": true,
+          "cv": true
+        },
+        {
+          "structure": {"method": "linear", "closed_form": true},
+          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
+          "rank": 10,
+          "estimate_variance": true,
+          "cv": false
+        },
+        {
+          "structure": {"method": "linear", "closed_form": true},
+          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
+          "rank": 10,
+          "estimate_variance": true,
+          "cv": true
+        },
+        {
+          "structure": {"method": "als", "n_iter": 15, "lambda_reg": 0.1},
+          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
+          "rank": 10,
+          "estimate_variance": true,
+          "cv": false
+        },
+        {
+          "structure": {"method": "als", "n_iter": 15, "lambda_reg": 0.1},
+          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
+          "rank": 10,
+          "estimate_variance": true,
+          "cv": true
+        },
+        {
+          "structure": {"method": "ips_linear", "closed_form": true},
+          "residual": {"method": "iterative_svd", "max_iter": 50},
+          "rank": 10,
+          "estimate_variance": true,
+          "cv": false
+        },
+        {
+          "structure": {"method": "ips_linear", "closed_form": true},
+          "residual": {"method": "iterative_svd", "max_iter": 50},
+          "rank": 10,
+          "estimate_variance": true,
+          "cv": true
+        },
+        {
+          "structure": {"method": "ips_linear", "closed_form": true},
+          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
+          "rank": 10,
+          "estimate_variance": true,
+          "cv": false
+        },
+        {
+          "structure": {"method": "ips_linear", "closed_form": true},
+          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
+          "rank": 10,
+          "estimate_variance": true,
+          "cv": true
+        }
+      ]
     }
   }
 }

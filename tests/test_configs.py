@@ -81,8 +81,10 @@ class TestRequiredFields:
             )
             for i, pc in enumerate(pcs):
                 label = f"{config_file}: benchmark '{benchmark_name}' probmc[{i}]"
-                assert "structure" in pc, f"{label} missing 'structure'"
-                assert "residual" in pc, f"{label} missing 'residual'"
+                assert isinstance(pc.get("structure"), dict), f"{label} 'structure' should be a dict"
+                assert "method" in pc["structure"], f"{label} 'structure' missing 'method'"
+                assert isinstance(pc.get("residual"), dict), f"{label} 'residual' should be a dict"
+                assert "method" in pc["residual"], f"{label} 'residual' missing 'method'"
                 assert "rank" in pc, f"{label} missing 'rank'"
 
     @pytest.mark.parametrize("config_file", get_config_files())
@@ -134,13 +136,26 @@ class TestFieldTypes:
         for config_file in BENCHMARK_CONFIG_DIR.glob("*.json"):
             config = _load(config_file)
 
-            # Check probmc rank in each benchmark
+            # Check probmc rank (top-level and per-benchmark)
+            for source_label, raw in [("top-level", config.get("probmc"))]:
+                if raw is None:
+                    continue
+                pcs = raw if isinstance(raw, list) else [raw]
+                for i, pc in enumerate(pcs):
+                    if "rank" in pc:
+                        assert isinstance(pc["rank"], int), (
+                            f"{config_file}: {source_label} probmc[{i}].rank is not int"
+                        )
             for benchmark_name, benchmark_config in config.get("benchmarks", {}).items():
-                pc = benchmark_config.get("probmc", {})
-                if "rank" in pc:
-                    assert isinstance(pc["rank"], int), (
-                        f"{config_file}: benchmark '{benchmark_name}' probmc.rank is not int"
-                    )
+                raw = benchmark_config.get("probmc")
+                if raw is None:
+                    continue
+                pcs = raw if isinstance(raw, list) else [raw]
+                for i, pc in enumerate(pcs):
+                    if "rank" in pc:
+                        assert isinstance(pc["rank"], int), (
+                            f"{config_file}: benchmark '{benchmark_name}' probmc[{i}].rank is not int"
+                        )
 
             # Check baseline ranks
             for method, params in config.get("baselines", {}).items():

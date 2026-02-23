@@ -33,46 +33,37 @@ class UQExperiment(BaseExperiment):
         if dataset is None:
             raise ValueError("config must contain 'dataset' key")
 
-        # Determine whether this is a baseline or ProbMC experiment
         if "method" in config:
-            # --- Baseline path ---
             self.is_baseline = True
             self.method = config["method"]
             self.structure_method = None
             self.residual_method = None
-            # Collect baseline-specific settings (exclude meta keys)
-            blocklist = {"dataset", "method", "test_mask", "name", "estimate_variance"}
+            blocklist = {
+                "dataset", "method", "test_mask", "name", "estimate_variance",
+                "structure", "residual", "rank",
+            }
             self.settings = {k: v for k, v in config.items() if k not in blocklist}
-            self.settings["estimate_variance"] = True  # Always for UQ
+            self.settings["estimate_variance"] = True
             self.name = config.get("name") or self.method
         else:
-            # --- ProbMC path ---
             self.is_baseline = False
             self.method = None
-            probmc_config = config.get("probmc", config)
-            self.structure_method = probmc_config.get("structure", "linear")
-            self.residual_method = probmc_config.get("residual", "iterative_svd")
+            self.structure_method = config["structure"]["method"]
+            self.residual_method = config["residual"]["method"]
             self.settings = {
-                k: v for k, v in probmc_config.items()
-                if k in ("rank", "normalize", "cv", "max_iter", "closed_form", "lr", "lambda_reg", "n_iter", "biased")
+                "structure": config["structure"],
+                "residual": config["residual"],
             }
-            self.settings["estimate_variance"] = True  # Always for UQ
+            for key in ("rank", "normalize", "cv"):
+                if key in config:
+                    self.settings[key] = config[key]
+            self.settings["estimate_variance"] = True
 
             rank = self.settings.get("rank", 10)
             cv_mode = self.settings.get("cv", False)
             cal_suffix = "/cv+" if cv_mode else "/holdout"
-
-            if self.structure_method is None and self.residual_method is None:
-                self.name = "empty_model"
-            elif self.structure_method is None:
-                self.name = f"{self.residual_method}-only(r={rank}){cal_suffix}"
-            elif self.residual_method is None:
-                self.name = f"{self.structure_method}-only{cal_suffix}"
-            else:
-                self.name = f"{self.structure_method}+{self.residual_method}(r={rank}){cal_suffix}"
-
-            if config.get("name"):
-                self.name = config["name"]
+            base = f"{self.structure_method}+{self.residual_method}(r={rank}){cal_suffix}"
+            self.name = config.get("name") or base
 
         self.X, self.M = dataset
         self.extra_metadata = {}
@@ -98,34 +89,7 @@ class UQExperiment(BaseExperiment):
             model.fit(self.X, train_mask)
             return model
         else:
-            normalize = self.settings.get("normalize", True)
-            rank = self.settings.get("rank", 10)
-            residual_extra: Dict[str, Any] = {}
-            als_keys = {"n_iter", "lambda_reg"}
-            for k in ("max_iter", "lr", "lambda_reg", "biased"):
-                if k in self.settings:
-                    if self.structure_method == "als" and k in als_keys:
-                        continue
-                    residual_extra[k] = self.settings[k]
-            residual_params = {self.residual_method: {"rank": rank, **residual_extra}}
-            structured_params: Dict[str, Any] = {}
-            if self.structure_method == "linear" and "closed_form" in self.settings:
-                structured_params["linear"] = {"closed_form": self.settings["closed_form"]}
-            elif self.structure_method == "als":
-                als_params = {}
-                for k in ("n_iter", "lambda_reg"):
-                    if k in self.settings:
-                        als_params[k] = self.settings[k]
-                if als_params:
-                    structured_params["als"] = als_params
-            model = ProbabilisticMatrixCompletion(
-                structure_method=self.structure_method,
-                residual_method=self.residual_method,
-                structured_params=structured_params,
-                residual_params=residual_params,
-                normalize=normalize,
-                random_state=self.random_state,
-            )
+            model = self._build_probmc_model(self.settings, self.random_state)
             cv = self.settings.get("cv", False)
             model.fit(self.X, train_mask, estimate_variance=True, cv=cv)
             self._conformal_scores = model.conformal_scores

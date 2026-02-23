@@ -43,6 +43,7 @@ research = [
     "cmfrec>=0.4",
     "scikit-surprise==1.1.4",
     "cornac>=2.0.0",
+    "networkx>=3.0",
     "smurff>=0.9.0",
     # Dataset utilities
     "pyampute==0.0.3",

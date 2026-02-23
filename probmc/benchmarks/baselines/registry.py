@@ -20,6 +20,7 @@ _BASELINE_REGISTRY: Dict[str, Tuple[str, str]] = {
     "biased_mf": ("probmc.benchmarks.baselines.latent_factor.biased_mf", "BiasedMFBaseline"),
     "als": ("probmc.benchmarks.baselines.latent_factor.als", "ALSBaseline"),
     "nmf": ("probmc.benchmarks.baselines.latent_factor.nmf", "NMFBaseline"),
+    "mf_ips": ("probmc.benchmarks.baselines.latent_factor.mf_ips", "MFIPSBaseline"),
     # Neighborhood
     "item_knn": ("probmc.benchmarks.baselines.neighborhood.item_knn", "ItemKNNBaseline"),
     "user_knn": ("probmc.benchmarks.baselines.neighborhood.user_knn", "UserKNNBaseline"),

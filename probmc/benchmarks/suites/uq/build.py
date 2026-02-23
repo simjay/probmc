@@ -31,12 +31,10 @@ def build_experiments(
 
     experiments: List[Dict[str, Any]] = []
 
-    # Baseline experiments (PMF / BPMF for UQ)
     experiments.extend(
         build_baseline_experiments(baseline_methods, config, dataset, **extra)
     )
 
-    # ProbMC experiments (one per variant)
     pcs = get_probmc_configs(benchmark_config, config)
     for pc in pcs:
         experiments.append(build_probmc_experiment(pc, dataset, **extra))

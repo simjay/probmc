@@ -175,6 +175,28 @@ class BaseExperiment(ABC):
         """Build metadata dict."""
         pass
 
+    @staticmethod
+    def _build_probmc_model(
+        settings: Dict[str, Any], random_state: int
+    ) -> ProbabilisticMatrixCompletion:
+        """Build a ProbabilisticMatrixCompletion from nested settings dict."""
+        s_cfg = settings["structure"]
+        r_cfg = settings["residual"]
+        s_method = s_cfg["method"]
+        r_method = r_cfg["method"]
+        s_params = {k: v for k, v in s_cfg.items() if k != "method"}
+        r_params = {k: v for k, v in r_cfg.items() if k != "method"}
+        rank = settings.get("rank", 10)
+        r_params["rank"] = rank
+        return ProbabilisticMatrixCompletion(
+            structure_method=s_method,
+            residual_method=r_method,
+            structured_params={s_method: s_params} if s_params else {},
+            residual_params={r_method: r_params},
+            normalize=settings.get("normalize", True),
+            random_state=random_state,
+        )
+
     def _create_baseline(self, method: str, **kwargs: Any) -> Any:
         """Create and return a baseline instance from the registry."""
         from probmc.benchmarks.baselines import get_baseline_class

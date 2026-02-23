@@ -29,6 +29,10 @@ class ProbabilisticMatrixCompletion:
     (structure learner + residual learner).  Confidence intervals are
     calibrated using conformal prediction on held-out entries, replacing
     the Gaussian z-score with a data-driven quantile q.
+
+    When an IPS-aware structure learner (ips_linear) is used, propensity
+    weights are extracted from the learner and applied to the conformal
+    calibration step for valid coverage under MNAR.
     """
 
     def __init__(
@@ -44,7 +48,8 @@ class ProbabilisticMatrixCompletion:
         Initialize Probabilistic Matrix Completion model.
 
         Args:
-            structure_method: Method for structure learning ('linear', 'als')
+            structure_method: Method for structure learning
+                ('linear', 'als', 'ips_linear')
             residual_method: Method for residual learning ('iterative_svd', 'sgd')
             structured_params: Parameters for structured learner
             residual_params: Parameters for residual learner (must include 'rank' for residual methods)
@@ -70,6 +75,7 @@ class ProbabilisticMatrixCompletion:
 
         # Conformal calibration state
         self.conformal_scores: Optional[np.ndarray] = None
+        self.conformal_weights: Optional[np.ndarray] = None
         self.calibration_method: str = "holdout"
 
     # ============================================================================
@@ -89,6 +95,10 @@ class ProbabilisticMatrixCompletion:
         When estimate_variance=True, the E[X^2] pipeline is also trained and
         conformal calibration scores are computed on held-out data so that
         get_confidence_interval() produces well-calibrated intervals.
+
+        When an IPS-aware structure learner (ips_linear) is used,
+        propensity weights are automatically extracted and applied to
+        conformal calibration for valid coverage under MNAR.
 
         Args:
             X: Input matrix
@@ -162,6 +172,11 @@ class ProbabilisticMatrixCompletion:
     # Uncertainty Quantification
     # ============================================================================
 
+    @staticmethod
+    def _get_propensity_weights(sl: "StructureLearner") -> Optional[np.ndarray]:
+        """Extract propensity weights from an IPS-aware structure learner."""
+        return getattr(sl, "propensity_weights_", None)
+
     def _fit_ex2_pipeline(self, X_norm: np.ndarray, M_train: np.ndarray) -> None:
         """Train the E[X^2] pipeline on the given mask."""
         X2 = X_norm ** 2
@@ -177,7 +192,8 @@ class ProbabilisticMatrixCompletion:
         E_X: np.ndarray,
         E_X2: np.ndarray,
         mask: np.ndarray,
-    ) -> np.ndarray:
+        W: Optional[np.ndarray] = None,
+    ) -> Tuple[np.ndarray, Optional[np.ndarray]]:
         """
         Compute conformal nonconformity scores on held-out entries.
 
@@ -185,13 +201,18 @@ class ProbabilisticMatrixCompletion:
 
         A small numerical floor (1e-8) avoids division by zero while keeping
         all scores finite so that np.percentile always returns a finite q.
+
+        Returns:
+            Tuple of (scores, score_weights).  score_weights is None when
+            W is not provided, otherwise W[mask == 1] aligned with scores.
         """
         observed = mask == 1
         errors = np.abs(X_true[observed] - E_X[observed])
         raw_var = np.maximum(E_X2[observed] - E_X[observed] ** 2, 1e-8)
         std = np.sqrt(raw_var)
         scores = errors / std
-        return scores
+        score_weights = W[observed] if W is not None else None
+        return scores, score_weights
 
     def _fit_variance(self, X_norm: np.ndarray, M_train: np.ndarray, M_val: np.ndarray) -> None:
         """
@@ -199,19 +220,16 @@ class ProbabilisticMatrixCompletion:
 
         Trains E[X^2] on M_train, then computes surprise scores on M_val.
         E[X] was already trained on M_train by fit().
-
-        Args:
-            X_norm: Normalized input matrix
-            M_train: Training mask (80% of observed entries)
-            M_val: Validation mask (20% of observed entries)
         """
         E_X = self.structure_learner_ex.predict() + self.residual_learner_ex.predict()
 
         self._fit_ex2_pipeline(X_norm, M_train)
         E_X2 = self.structure_learner_ex2.predict() + self.residual_learner_ex2.predict()
 
-        # Conformal scores on held-out entries
-        self.conformal_scores = self._compute_conformal_scores(X_norm, E_X, E_X2, M_val)
+        W = self._get_propensity_weights(self.structure_learner_ex)
+        self.conformal_scores, self.conformal_weights = (
+            self._compute_conformal_scores(X_norm, E_X, E_X2, M_val, W=W)
+        )
         self.has_variance = True
 
     def _fit_variance_cv(self, X_norm: np.ndarray, M: np.ndarray) -> None:
@@ -231,30 +249,36 @@ class ProbabilisticMatrixCompletion:
         folds = split_k_folds(M, k=5, random_state=self.random_state or 42)
 
         all_scores = []
+        all_weights = []
         for fold_train_mask, fold_val_mask in folds:
-            # Fresh learners for this fold
             sl_ex = self.get_structure_learner()
             rl_ex = self.get_residual_learner()
             sl_ex2 = self.get_structure_learner()
             rl_ex2 = self.get_residual_learner()
 
-            # Train E[X] on fold's training set
             sl_ex.fit(X_norm, fold_train_mask, rank, self.random_state)
             X_struct = sl_ex.predict()
             rl_ex.fit(X_norm - X_struct, fold_train_mask)
             E_X = X_struct + rl_ex.predict()
 
-            # Train E[X^2] on fold's training set
             X2 = X_norm ** 2
             sl_ex2.fit(X2, fold_train_mask, rank, self.random_state)
             X2_struct = sl_ex2.predict()
             rl_ex2.fit(X2 - X2_struct, fold_train_mask)
             E_X2 = X2_struct + rl_ex2.predict()
 
-            scores = self._compute_conformal_scores(X_norm, E_X, E_X2, fold_val_mask)
+            W = self._get_propensity_weights(sl_ex)
+            scores, score_weights = self._compute_conformal_scores(
+                X_norm, E_X, E_X2, fold_val_mask, W=W
+            )
             all_scores.append(scores)
+            if score_weights is not None:
+                all_weights.append(score_weights)
 
         self.conformal_scores = np.concatenate(all_scores)
+        self.conformal_weights = (
+            np.concatenate(all_weights) if all_weights else None
+        )
 
         # Retrain final model on ALL observed data
         self.structure_learner_ex.fit(X_norm, M, rank, self.random_state)
@@ -304,6 +328,27 @@ class ProbabilisticMatrixCompletion:
 
         return variance
 
+    @staticmethod
+    def _weighted_quantile(
+        values: np.ndarray, weights: np.ndarray, quantile: float
+    ) -> float:
+        """
+        Compute a weighted quantile (Tibshirani et al., 2019).
+
+        Used for conformal prediction under covariate shift (MNAR): each
+        conformal score is weighted by the IPS weight of its entry so
+        that the calibration quantile reflects the unbiased test
+        distribution rather than the biased calibration distribution.
+        """
+        sorted_idx = np.argsort(values)
+        sorted_values = values[sorted_idx]
+        sorted_weights = weights[sorted_idx]
+        cumulative = np.cumsum(sorted_weights)
+        cumulative = cumulative / cumulative[-1]
+        idx = np.searchsorted(cumulative, quantile)
+        idx = min(idx, len(sorted_values) - 1)
+        return float(sorted_values[idx])
+
     def get_confidence_interval(
         self, confidence_level: float = 0.95
     ) -> Tuple[np.ndarray, np.ndarray]:
@@ -312,6 +357,8 @@ class ProbabilisticMatrixCompletion:
 
         Uses a data-driven quantile q from held-out conformal scores instead
         of the Gaussian z-score, providing distribution-free coverage.
+        When an IPS-aware structure learner is used, weighted conformal
+        prediction is applied for valid coverage under MNAR.
 
         Args:
             confidence_level: Confidence level (e.g., 0.95 for 95% CI)
@@ -337,7 +384,14 @@ class ProbabilisticMatrixCompletion:
         X_pred = self.predict()
         variance = self.get_variance()
 
-        q = float(np.percentile(self.conformal_scores, 100 * confidence_level))
+        if self.conformal_weights is not None:
+            q = self._weighted_quantile(
+                self.conformal_scores, self.conformal_weights, confidence_level
+            )
+        else:
+            q = float(
+                np.percentile(self.conformal_scores, 100 * confidence_level)
+            )
 
         std_dev = np.sqrt(variance)
         lower_bound = X_pred - q * std_dev
@@ -428,6 +482,7 @@ class ProbabilisticMatrixCompletion:
             "structure_learner_ex2": self.structure_learner_ex2,
             "residual_learner_ex2": self.residual_learner_ex2,
             "conformal_scores": self.conformal_scores,
+            "conformal_weights": self.conformal_weights,
             "calibration_method": self.calibration_method,
             "is_fitted": self.is_fitted,
             "has_variance": self.has_variance,
@@ -467,6 +522,7 @@ class ProbabilisticMatrixCompletion:
         model.structure_learner_ex2 = model_state["structure_learner_ex2"]
         model.residual_learner_ex2 = model_state["residual_learner_ex2"]
         model.conformal_scores = model_state.get("conformal_scores", None)
+        model.conformal_weights = model_state.get("conformal_weights", None)
         model.calibration_method = model_state.get("calibration_method", "holdout")
         model.is_fitted = model_state["is_fitted"]
         model.has_variance = model_state.get("has_variance", False)

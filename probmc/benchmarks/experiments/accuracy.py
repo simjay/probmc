@@ -84,6 +84,7 @@ class AccuracyExperiment(BaseExperiment):
             self.is_baseline = True
             blocklist = {
                 "dataset", "method", "test_mask", "name",
+                "structure", "residual", "rank",
                 "pattern", "category", "sparsity_level", "ablation_type",
                 "missing_ratio", "missingness_type", "corruption_type", "corruption_ratio",
                 "mar_target_missing_ratio", "test_ratio",
@@ -91,11 +92,14 @@ class AccuracyExperiment(BaseExperiment):
             self.settings = {k: v for k, v in config.items() if k not in blocklist}
         else:
             self.method = None
-            self.structure_method = config.get("structure")
-            self.residual_method = config.get("residual")
+            self.structure_method = config["structure"]["method"]
+            self.residual_method = config["residual"]["method"]
             self.is_baseline = False
-            self.settings = {}
-            for key in ["rank", "normalize", "estimate_variance", "cv", "max_iter", "closed_form", "lr", "lambda_reg", "n_iter", "biased"]:
+            self.settings = {
+                "structure": config["structure"],
+                "residual": config["residual"],
+            }
+            for key in ("rank", "normalize", "estimate_variance", "cv"):
                 if key in config:
                     self.settings[key] = config[key]
 
@@ -113,15 +117,10 @@ class AccuracyExperiment(BaseExperiment):
     def _default_name(self) -> str:
         if self.is_baseline:
             return self.method or "baseline"
+        s_method = self.settings["structure"]["method"]
+        r_method = self.settings["residual"]["method"]
         rank = self.settings.get("rank", 10)
-        if self.structure_method is None and self.residual_method is None:
-            base = "empty_model"
-        elif self.structure_method is None:
-            base = f"{self.residual_method}-only(r={rank})"
-        elif self.residual_method is None:
-            base = f"{self.structure_method}-only"
-        else:
-            base = f"{self.structure_method}+{self.residual_method}(r={rank})"
+        base = f"{s_method}+{r_method}(r={rank})"
         if self.settings.get("estimate_variance"):
             base += "/cv+" if self.settings.get("cv") else "/holdout"
         return base
@@ -140,35 +139,8 @@ class AccuracyExperiment(BaseExperiment):
             model.fit(self.X, train_mask)
             return model
         else:
-            normalize = self.settings.get("normalize", True)
+            model = self._build_probmc_model(self.settings, self.random_state)
             estimate_variance = self.settings.get("estimate_variance", False)
-            rank = self.settings.get("rank", 10)
-            residual_extra: Dict[str, Any] = {}
-            als_keys = {"n_iter", "lambda_reg"}
-            for k in ("max_iter", "lr", "lambda_reg", "biased"):
-                if k in self.settings:
-                    if self.structure_method == "als" and k in als_keys:
-                        continue
-                    residual_extra[k] = self.settings[k]
-            residual_params = {self.residual_method: {"rank": rank, **residual_extra}}
-            structured_params: Dict[str, Any] = {}
-            if self.structure_method == "linear" and "closed_form" in self.settings:
-                structured_params["linear"] = {"closed_form": self.settings["closed_form"]}
-            elif self.structure_method == "als":
-                als_params = {}
-                for k in ("n_iter", "lambda_reg"):
-                    if k in self.settings:
-                        als_params[k] = self.settings[k]
-                if als_params:
-                    structured_params["als"] = als_params
-            model = ProbabilisticMatrixCompletion(
-                structure_method=self.structure_method,
-                residual_method=self.residual_method,
-                structured_params=structured_params,
-                residual_params=residual_params,
-                normalize=normalize,
-                random_state=self.random_state,
-            )
             cv = self.settings.get("cv", False)
             model.fit(self.X, train_mask, estimate_variance=estimate_variance, cv=cv)
             self._conformal_scores = model.conformal_scores if estimate_variance else None
