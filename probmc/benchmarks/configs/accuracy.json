@@ -191,13 +191,6 @@
       "baseline_methods": ["global_mean", "bias_only", "biased_mf", "als", "nmf", "item_knn", "user_knn", "softimpute", "neumf", "pmf", "bpmf", "mf_ips"],
       "corruption_type": "noise",
       "corruption_ratios": [0.05, 0.1, 0.2]
-    },
-    "robustness_sparse_movielens": {
-      "suite": "robustness",
-      "dataset": {"type": "movielens", "name": "1m"},
-      "baseline_methods": ["global_mean", "bias_only", "biased_mf", "als", "nmf", "item_knn", "user_knn", "softimpute", "neumf", "pmf", "bpmf", "mf_ips"],
-      "corruption_type": "sparse_corruption",
-      "corruption_ratios": [0.05, 0.1, 0.2]
     }
   }
 }

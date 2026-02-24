@@ -62,19 +62,19 @@
     }
   ],
   "benchmarks": {
-    "uq_movielens": {
-      "suite": "uq",
+    "uq_missingness_mcar_movielens": {
+      "suite": "missingness",
       "dataset": {"type": "movielens", "name": "1m"},
-      "eval_type": "uncertainty",
       "baseline_methods": ["pmf", "bpmf"],
-      "estimate_variance": true
+      "estimate_variance": true,
+      "missingness_type": "mcar"
     },
-    "uq_coat": {
-      "suite": "uq",
+    "uq_missingness_mnar_coat": {
+      "suite": "missingness",
       "dataset": {"type": "coat"},
-      "eval_type": "uncertainty",
       "baseline_methods": ["pmf", "bpmf"],
       "estimate_variance": true,
+      "missingness_type": "mnar",
       "probmc": [
         {
           "structure": {"method": "linear", "closed_form": true},
@@ -162,12 +162,12 @@
         }
       ]
     },
-    "uq_yahoo_r3": {
-      "suite": "uq",
+    "uq_missingness_mnar_yahoo_r3": {
+      "suite": "missingness",
       "dataset": {"type": "yahoo_r3", "split": "combined"},
-      "eval_type": "uncertainty",
       "baseline_methods": ["pmf", "bpmf"],
       "estimate_variance": true,
+      "missingness_type": "mnar",
       "probmc": [
         {
           "structure": {"method": "linear", "closed_form": true},
@@ -254,6 +254,67 @@
           "cv": true
         }
       ]
+    },
+    "uq_missingness_mar_movielens": {
+      "suite": "missingness",
+      "dataset": {"type": "movielens", "name": "1m"},
+      "baseline_methods": ["pmf", "bpmf"],
+      "estimate_variance": true,
+      "missingness_type": "mar",
+      "mar_target_missing_ratio": 0.3,
+      "test_ratio": 0.2
+    },
+    "uq_robustness_outliers_movielens": {
+      "suite": "robustness",
+      "dataset": {"type": "movielens", "name": "1m"},
+      "baseline_methods": ["pmf", "bpmf"],
+      "estimate_variance": true,
+      "corruption_type": "outliers",
+      "corruption_ratios": [0.05, 0.1, 0.2]
+    },
+    "uq_robustness_noise_movielens": {
+      "suite": "robustness",
+      "dataset": {"type": "movielens", "name": "1m"},
+      "baseline_methods": ["pmf", "bpmf"],
+      "estimate_variance": true,
+      "corruption_type": "noise",
+      "corruption_ratios": [0.05, 0.1, 0.2]
+    },
+    "uq_cold_start_cold_user_movielens": {
+      "suite": "cold_start",
+      "dataset": {"type": "movielens", "name": "1m"},
+      "baseline_methods": ["pmf", "bpmf"],
+      "estimate_variance": true,
+      "split_type": "cold_user",
+      "cold_ratio": 0.2,
+      "min_train_obs": 5
+    },
+    "uq_cold_start_cold_item_movielens": {
+      "suite": "cold_start",
+      "dataset": {"type": "movielens", "name": "1m"},
+      "baseline_methods": ["pmf", "bpmf"],
+      "estimate_variance": true,
+      "split_type": "cold_item",
+      "cold_ratio": 0.2,
+      "min_train_obs": 5
+    },
+    "uq_cold_start_cold_user_coat": {
+      "suite": "cold_start",
+      "dataset": {"type": "coat"},
+      "baseline_methods": ["pmf", "bpmf"],
+      "estimate_variance": true,
+      "split_type": "cold_user",
+      "cold_ratio": 0.2,
+      "min_train_obs": 5
+    },
+    "uq_cold_start_cold_item_coat": {
+      "suite": "cold_start",
+      "dataset": {"type": "coat"},
+      "baseline_methods": ["pmf", "bpmf"],
+      "estimate_variance": true,
+      "split_type": "cold_item",
+      "cold_ratio": 0.2,
+      "min_train_obs": 5
     }
   }
 }

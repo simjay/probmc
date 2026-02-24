@@ -14,7 +14,7 @@ help:
 	@echo "Benchmarking:"
 	@echo "  make benchmark [TYPE=all|<benchmark_type>] [N_REPEATS=N] [OUT=dir]"
 	@echo "    - TYPE=all: run all config-derived benchmark types"
-	@echo "    - TYPE=<benchmark_type>: run one (e.g. missingness_mcar_movielens, uq_movielens)"
+	@echo "    - TYPE=<benchmark_type>: run one (e.g. missingness_mcar_movielens, uq_missingness_mcar_movielens)"
 	@echo "    - Use N_REPEATS=1 for a quick smoke test"
 	@echo "    - Run 'python -m probmc.cli benchmark --help' for the full list"
 	@echo "  make benchmark-accuracy          - Run all accuracy benchmarks"
