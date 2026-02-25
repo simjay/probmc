@@ -9,7 +9,6 @@ from probmc.core.residual import (
     SGDResidualLearner,
 )
 from probmc.core.structure import (
-    ALSStructureLearner,
     IPSLinearStructureLearner,
     LinearStructureLearner,
     StructureLearner,
@@ -42,7 +41,6 @@ __all__ = [
     "SGDResidualLearner",
     "StructureLearner",
     "LinearStructureLearner",
-    "ALSStructureLearner",
     "IPSLinearStructureLearner",
     "validate_inputs",
     "normalize_matrix",

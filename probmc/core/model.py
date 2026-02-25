@@ -49,7 +49,7 @@ class ProbabilisticMatrixCompletion:
 
         Args:
             structure_method: Method for structure learning
-                ('linear', 'als', 'ips_linear')
+                ('linear', 'ips_linear')
             residual_method: Method for residual learning ('iterative_svd', 'sgd')
             structured_params: Parameters for structured learner
             residual_params: Parameters for residual learner (must include 'rank' for residual methods)

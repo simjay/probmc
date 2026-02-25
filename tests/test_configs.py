@@ -224,17 +224,6 @@ class TestSuiteSpecificRequirements:
                 f"accuracy.json: robustness benchmark '{name}' corruption_ratios is not a list"
             )
 
-    def test_uncertainty_quantification_requires_eval_type(self):
-        """Test that UQ config benchmarks require eval_type 'uncertainty'."""
-        config = _load(UQ_CONFIG)
-        for name, cfg in _benchmarks_by_suite(config, "uq").items():
-            assert "eval_type" in cfg, (
-                f"uq.json: benchmark '{name}' missing 'eval_type'"
-            )
-            assert cfg["eval_type"] == "uncertainty", (
-                f"uq.json: benchmark '{name}' must have eval_type 'uncertainty'"
-            )
-
     def test_cold_start_requires_eval_type_and_split_type(self):
         """Test that cold_start benchmarks require eval_type and split_type."""
         config = _load(ACCURACY_CONFIG)

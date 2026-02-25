@@ -53,35 +53,25 @@ class TestPropensityEstimation:
 
     def test_marginal_item_shape(self, mnar_data):
         X, M, _ = mnar_data
-        W = estimate_propensities(M, method="marginal_item")
+        W = estimate_propensities(M)
         assert W.shape == M.shape
 
     def test_marginal_item_positive(self, mnar_data):
         X, M, _ = mnar_data
-        W = estimate_propensities(M, method="marginal_item")
+        W = estimate_propensities(M)
         assert np.all(W > 0)
 
     def test_marginal_item_column_constant(self, mnar_data):
         """marginal_item should produce column-constant weights."""
         X, M, _ = mnar_data
-        W = estimate_propensities(M, method="marginal_item")
+        W = estimate_propensities(M)
         for j in range(M.shape[1]):
             assert np.all(W[:, j] == W[0, j])
-
-    def test_marginal_joint_shape(self, mnar_data):
-        X, M, _ = mnar_data
-        W = estimate_propensities(M, method="marginal_joint")
-        assert W.shape == M.shape
-
-    def test_marginal_joint_positive(self, mnar_data):
-        X, M, _ = mnar_data
-        W = estimate_propensities(M, method="marginal_joint")
-        assert np.all(W > 0)
 
     def test_higher_observation_rate_lower_weight(self, mnar_data):
         """Items observed more should have lower IPS weights."""
         X, M, _ = mnar_data
-        W = estimate_propensities(M, method="marginal_item")
+        W = estimate_propensities(M)
         obs_rate = M.sum(axis=0) / M.shape[0]
         high_obs = np.argmax(obs_rate)
         low_obs = np.argmin(obs_rate)
@@ -93,13 +83,8 @@ class TestPropensityEstimation:
         M = np.zeros((100, 5), dtype=np.int8)
         M[0, 0] = 1
         M[:, 1] = 1
-        W = estimate_propensities(M, method="marginal_item", clip_min=0.05)
+        W = estimate_propensities(M, clip_min=0.05)
         assert W[0, 0] == pytest.approx(1.0 / 0.05)
-
-    def test_unknown_method_raises(self, mnar_data):
-        X, M, _ = mnar_data
-        with pytest.raises(ValueError, match="Unknown propensity method"):
-            estimate_propensities(M, method="nonexistent")
 
 
 # ---------------------------------------------------------------------------
@@ -227,18 +212,6 @@ class TestNoWeightsForNonIPS:
         X, M, _ = mnar_data
         model = ProbabilisticMatrixCompletion(
             structure_method="linear",
-            residual_method="iterative_svd",
-            residual_params={"iterative_svd": {"rank": 3}},
-            random_state=42,
-        )
-        model.fit(X, M, estimate_variance=True)
-        assert model.conformal_weights is None
-
-    def test_als_no_conformal_weights(self, mnar_data):
-        """Model with plain als should have conformal_weights=None."""
-        X, M, _ = mnar_data
-        model = ProbabilisticMatrixCompletion(
-            structure_method="als",
             residual_method="iterative_svd",
             residual_params={"iterative_svd": {"rank": 3}},
             random_state=42,

@@ -161,23 +161,6 @@ class TestStructureLearnerBasic:
         assert X_pred.shape == X_true.shape
         assert np.isfinite(X_pred).all()
 
-    def test_als_structure_learner(self, synthetic_data_small, random_state):
-        """Test ALSStructureLearner with new self-contained interface."""
-        from probmc.core.structure import ALSStructureLearner
-
-        X_true, M = synthetic_data_small
-        X_masked = apply_mask(X_true, M)
-
-        learner = ALSStructureLearner(n_iter=10, lambda_reg=0.1)
-        learner.fit(X_masked, M, rank=3, random_state=random_state)
-
-        assert learner.is_fitted
-
-        X_pred = learner.predict()
-
-        assert X_pred.shape == X_true.shape
-        assert np.isfinite(X_pred).all()
-
 
 class TestResidualLearnerBasic:
     """Tests for basic residual learner functionality."""
@@ -261,24 +244,6 @@ class TestStructureLearnerPersistence:
 
         np.testing.assert_allclose(pred_before, loaded.predict())
 
-    def test_pickle_als(self, coat_dataset, tmp_path):
-        """ALSStructureLearner survives pickle roundtrip."""
-        import pickle
-        from probmc.core.structure import ALSStructureLearner
-
-        X, M = coat_dataset
-        learner = ALSStructureLearner(n_iter=10, lambda_reg=0.1)
-        learner.fit(X, M, rank=5, random_state=42)
-        pred_before = learner.predict()
-
-        path = tmp_path / "als.pkl"
-        with open(path, "wb") as f:
-            pickle.dump(learner, f)
-        with open(path, "rb") as f:
-            loaded = pickle.load(f)
-
-        np.testing.assert_allclose(pred_before, loaded.predict())
-
 
 class TestResidualLearnerPersistence:
     """Pickle roundtrip tests for each residual learner."""
@@ -354,52 +319,6 @@ class TestModelPersistence:
             structure_method="linear",
             residual_method="iterative_svd",
             residual_params={"iterative_svd": {"rank": 5}},
-            random_state=42,
-        )
-        model.fit(X, M, estimate_variance=True)
-
-        path = str(tmp_path / "model.pkl")
-        model.save(path)
-        loaded = ProbabilisticMatrixCompletion.load(path)
-
-        np.testing.assert_allclose(
-            model.predict(), loaded.predict()
-        )
-        np.testing.assert_allclose(
-            model.get_variance(), loaded.get_variance()
-        )
-        np.testing.assert_allclose(
-            model.conformal_scores, loaded.conformal_scores
-        )
-
-    def test_save_load_als_sgd(self, coat_dataset, tmp_path):
-        """ALS + SGD, no variance."""
-        X, M = coat_dataset
-        model = ProbabilisticMatrixCompletion(
-            structure_method="als",
-            residual_method="sgd",
-            structured_params={"als": {"n_iter": 10, "lambda_reg": 0.1}},
-            residual_params={"sgd": {"rank": 5, "max_iter": 20, "lr": 0.01}},
-            random_state=42,
-        )
-        model.fit(X, M)
-
-        path = str(tmp_path / "model.pkl")
-        model.save(path)
-        loaded = ProbabilisticMatrixCompletion.load(path)
-
-        np.testing.assert_allclose(
-            model.predict(), loaded.predict()
-        )
-
-    def test_save_load_als_sgd_with_variance(self, coat_dataset, tmp_path):
-        """ALS + SGD, with variance and conformal scores."""
-        X, M = coat_dataset
-        model = ProbabilisticMatrixCompletion(
-            structure_method="als",
-            residual_method="sgd",
-            structured_params={"als": {"n_iter": 10, "lambda_reg": 0.1}},
-            residual_params={"sgd": {"rank": 5, "max_iter": 20, "lr": 0.01}},
             random_state=42,
         )
         model.fit(X, M, estimate_variance=True)

@@ -76,7 +76,6 @@ class MFIPSBaseline(Baseline):
         n_epochs: int = 50,
         lr: float = 0.01,
         lambda_reg: float = 0.02,
-        propensity_method: str = "marginal_item",
         propensity_clip: float = 0.01,
         random_state: int = 42,
         **kwargs: Any,
@@ -86,7 +85,6 @@ class MFIPSBaseline(Baseline):
         self.n_epochs = n_epochs
         self.lr = lr
         self.lambda_reg = lambda_reg
-        self.propensity_method = propensity_method
         self.propensity_clip = propensity_clip
         self.random_state = random_state
         self._model: Optional[_MFIPSModel] = None
@@ -100,9 +98,7 @@ class MFIPSBaseline(Baseline):
 
         # Estimate propensity scores (raw probabilities, not 1/p)
         # estimate_propensities returns W = 1/p already, so invert back
-        W_inv = estimate_propensities(
-            M, method=self.propensity_method, clip_min=self.propensity_clip
-        )
+        W_inv = estimate_propensities(M, clip_min=self.propensity_clip)
         propensity = 1.0 / W_inv
 
         obs_rows, obs_cols = np.where(M == 1)
