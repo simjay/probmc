@@ -94,16 +94,27 @@ def validate_matrix(X: np.ndarray) -> None:
 
 
 def initialize_latent_factors(
-    X: np.ndarray, M: np.ndarray, rank: int, random_state: Optional[int] = None
+    X: np.ndarray,
+    M: np.ndarray,
+    rank: int,
+    random_state: Optional[int] = None,
+    sample_weights: Optional[np.ndarray] = None,
 ) -> Tuple[np.ndarray, np.ndarray]:
     """
     Initialize latent factors U and V using SVD on observed entries.
+
+    When *sample_weights* are provided the observed values are multiplied
+    by self-normalized weights before SVD so that the low-rank
+    approximation targets the reweighted (e.g. IPS-debiased) population
+    rather than the biased observation distribution.
 
     Args:
         X: Input matrix
         M: Binary mask
         rank: Rank for factorization
         random_state: Random seed
+        sample_weights: Optional per-entry weights, same shape as X.
+            Used for IPS-weighted SVD initialisation.
 
     Returns:
         Tuple of (U, V) latent factors
@@ -112,25 +123,23 @@ def initialize_latent_factors(
 
     n_rows, n_cols = X.shape
 
-    # Initialize U and V randomly
     if random_state is not None:
         np.random.seed(random_state)
 
-    # Use SVD on observed entries for initialization
-    # Alternative initializations (e.g., leveraging mask structure)
-    # may be explored separately
     try:
-        # Create sparse matrix from observed entries
         row_idx, col_idx = np.where(M == 1)
         if len(row_idx) > 0:
             X_obs = X[row_idx, col_idx]
 
-            # Create sparse matrix
+            if sample_weights is not None:
+                w = sample_weights[row_idx, col_idx]
+                w = w / w.sum() * len(w)  # self-normalise to stabilise SVD
+                X_obs = X_obs * w
+
             sparse_X = csr_matrix(
-                (X_obs, (row_idx, col_idx)), shape=(X.shape[0], X.shape[1])
+                (X_obs, (row_idx, col_idx)), shape=(n_rows, n_cols)
             )
 
-            # Apply SVD
             svd = TruncatedSVD(n_components=rank, random_state=random_state)
             svd.fit(sparse_X)
 
@@ -138,7 +147,6 @@ def initialize_latent_factors(
             V = svd.components_.T
 
     except Exception:
-        # Fallback to random initialization if SVD fails
         U = np.random.randn(n_rows, rank) * 0.1
         V = np.random.randn(n_cols, rank) * 0.1
 

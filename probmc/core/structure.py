@@ -149,13 +149,17 @@ class LinearStructureLearner(StructureLearner):
 
 class IPSLinearStructureLearner(StructureLearner):
     """
-    IPS-weighted OLS on SVD latent factors.
+    IPS-weighted structure learner on SVD latent factors.
 
-    Same two-stage approach as LinearStructureLearner (SVD init then
-    regression), but the regression step uses IPS sample weights to
-    debias the fit under MNAR.  Propensities are estimated internally
-    from the observation mask M.
+    Integrates IPS debiasing throughout the full pipeline:
+    1. **SVD initialisation** – observed values are reweighted by
+       self-normalised IPS weights before truncated SVD so that the
+       latent factors approximate the population matrix, not the
+       biased observation distribution.
+    2. **Regression** – OLS is fitted with IPS sample weights,
+       giving an unbiased estimate of the structured pattern.
 
+    Propensities are estimated internally from the observation mask M.
     Exposes ``propensity_weights_`` so the model layer can use them
     for weighted conformal calibration.
     """
@@ -192,7 +196,9 @@ class IPSLinearStructureLearner(StructureLearner):
             M, clip_min=self.propensity_clip
         )
 
-        self.U, self.V = initialize_latent_factors(X, M, rank, random_state)
+        self.U, self.V = initialize_latent_factors(
+            X, M, rank, random_state, sample_weights=self.propensity_weights_
+        )
 
         row_idx, col_idx = np.where(M == 1)
         features = np.column_stack([self.U[row_idx], self.V[col_idx]])
