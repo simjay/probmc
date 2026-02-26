@@ -35,6 +35,8 @@ def build_experiments(
         and dataset_type in ("coat", "yahoo_r3")
     )
 
+    estimate_variance = benchmark_config.get("estimate_variance", False)
+
     if use_mar_real:
         X_orig, M_orig = dataset
         test_ratio = benchmark_config.get("test_ratio", 0.2)
@@ -58,6 +60,9 @@ def build_experiments(
         extra = {"missingness_type": missingness_type, "test_mask": test_only.astype(np.int8)}
     else:
         extra = {"missingness_type": missingness_type}
+
+    if estimate_variance:
+        extra["estimate_variance"] = True
 
     experiments: List[Dict[str, Any]] = []
     experiments.extend(

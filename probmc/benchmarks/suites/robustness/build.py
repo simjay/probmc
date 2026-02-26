@@ -25,6 +25,8 @@ def build_experiments(
     if not corruption_type:
         raise ValueError("robustness benchmarks require 'corruption_type' in config")
 
+    estimate_variance = benchmark_config.get("estimate_variance", False)
+
     experiments = []
     X_original, M_original = dataset
 
@@ -41,6 +43,8 @@ def build_experiments(
             "corruption_ratio": corruption_ratio,
             "corruption_type": corruption_type,
         }
+        if estimate_variance:
+            extra["estimate_variance"] = True
         experiments.extend(build_baseline_experiments(
             baseline_methods,
             config,

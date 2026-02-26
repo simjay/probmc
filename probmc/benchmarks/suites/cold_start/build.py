@@ -60,8 +60,12 @@ def build_experiments(
 
     split_dataset = (X_original, train_mask)
 
+    estimate_variance = benchmark_config.get("estimate_variance", False)
+
     experiments: List[Dict[str, Any]] = []
-    extra = {"test_mask": test_mask}
+    extra: Dict[str, Any] = {"test_mask": test_mask}
+    if estimate_variance:
+        extra["estimate_variance"] = True
     experiments.extend(
         build_baseline_experiments(
             baseline_methods, config, split_dataset, **extra
