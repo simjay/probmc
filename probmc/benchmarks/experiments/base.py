@@ -195,6 +195,9 @@ class BaseExperiment(ABC):
             residual_params={r_method: r_params},
             normalize=settings.get("normalize", True),
             random_state=random_state,
+            ips_weighted=settings.get("ips_weighted", False),
+            propensity_method=settings.get("propensity_method", "marginal"),
+            propensity_clip=settings.get("propensity_clip", 0.01),
         )
 
     def _create_baseline(self, method: str, **kwargs: Any) -> Any:

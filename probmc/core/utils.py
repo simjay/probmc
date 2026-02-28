@@ -98,23 +98,15 @@ def initialize_latent_factors(
     M: np.ndarray,
     rank: int,
     random_state: Optional[int] = None,
-    sample_weights: Optional[np.ndarray] = None,
 ) -> Tuple[np.ndarray, np.ndarray]:
     """
     Initialize latent factors U and V using SVD on observed entries.
-
-    When *sample_weights* are provided the observed values are multiplied
-    by self-normalized weights before SVD so that the low-rank
-    approximation targets the reweighted (e.g. IPS-debiased) population
-    rather than the biased observation distribution.
 
     Args:
         X: Input matrix
         M: Binary mask
         rank: Rank for factorization
         random_state: Random seed
-        sample_weights: Optional per-entry weights, same shape as X.
-            Used for IPS-weighted SVD initialisation.
 
     Returns:
         Tuple of (U, V) latent factors
@@ -130,11 +122,6 @@ def initialize_latent_factors(
         row_idx, col_idx = np.where(M == 1)
         if len(row_idx) > 0:
             X_obs = X[row_idx, col_idx]
-
-            if sample_weights is not None:
-                w = sample_weights[row_idx, col_idx]
-                w = w / w.sum() * len(w)  # self-normalise to stabilise SVD
-                X_obs = X_obs * w
 
             sparse_X = csr_matrix(
                 (X_obs, (row_idx, col_idx)), shape=(n_rows, n_cols)

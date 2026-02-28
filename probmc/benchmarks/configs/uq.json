@@ -64,45 +64,37 @@
         },
         {
           "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
+          "residual": {"method": "iterative_svd", "max_iter": 50},
           "rank": 10,
           "estimate_variance": true,
-          "cv": false
+          "cv": false,
+          "ips_weighted": true
         },
         {
           "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
-          "rank": 10,
-          "estimate_variance": true,
-          "cv": true
-        },
-        {
-          "structure": {"method": "ips_linear", "closed_form": true},
           "residual": {"method": "iterative_svd", "max_iter": 50},
           "rank": 10,
           "estimate_variance": true,
-          "cv": false
+          "cv": true,
+          "ips_weighted": true
         },
         {
-          "structure": {"method": "ips_linear", "closed_form": true},
+          "structure": {"method": "linear", "closed_form": true},
           "residual": {"method": "iterative_svd", "max_iter": 50},
           "rank": 10,
           "estimate_variance": true,
-          "cv": true
+          "cv": false,
+          "ips_weighted": true,
+          "propensity_method": "logistic"
         },
         {
-          "structure": {"method": "ips_linear", "closed_form": true},
-          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
+          "structure": {"method": "linear", "closed_form": true},
+          "residual": {"method": "iterative_svd", "max_iter": 50},
           "rank": 10,
           "estimate_variance": true,
-          "cv": false
-        },
-        {
-          "structure": {"method": "ips_linear", "closed_form": true},
-          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
-          "rank": 10,
-          "estimate_variance": true,
-          "cv": true
+          "cv": true,
+          "ips_weighted": true,
+          "propensity_method": "logistic"
         }
       ]
     },
@@ -129,45 +121,37 @@
         },
         {
           "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
+          "residual": {"method": "iterative_svd", "max_iter": 50},
           "rank": 10,
           "estimate_variance": true,
-          "cv": false
+          "cv": false,
+          "ips_weighted": true
         },
         {
           "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
-          "rank": 10,
-          "estimate_variance": true,
-          "cv": true
-        },
-        {
-          "structure": {"method": "ips_linear", "closed_form": true},
           "residual": {"method": "iterative_svd", "max_iter": 50},
           "rank": 10,
           "estimate_variance": true,
-          "cv": false
+          "cv": true,
+          "ips_weighted": true
         },
         {
-          "structure": {"method": "ips_linear", "closed_form": true},
+          "structure": {"method": "linear", "closed_form": true},
           "residual": {"method": "iterative_svd", "max_iter": 50},
           "rank": 10,
           "estimate_variance": true,
-          "cv": true
+          "cv": false,
+          "ips_weighted": true,
+          "propensity_method": "logistic"
         },
         {
-          "structure": {"method": "ips_linear", "closed_form": true},
-          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
+          "structure": {"method": "linear", "closed_form": true},
+          "residual": {"method": "iterative_svd", "max_iter": 50},
           "rank": 10,
           "estimate_variance": true,
-          "cv": false
-        },
-        {
-          "structure": {"method": "ips_linear", "closed_form": true},
-          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
-          "rank": 10,
-          "estimate_variance": true,
-          "cv": true
+          "cv": true,
+          "ips_weighted": true,
+          "propensity_method": "logistic"
         }
       ]
     },

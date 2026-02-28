@@ -30,8 +30,8 @@ class ProbabilisticMatrixCompletion:
     calibrated using conformal prediction on held-out entries, replacing
     the Gaussian z-score with a data-driven quantile q.
 
-    When an IPS-aware structure learner (ips_linear) is used, propensity
-    weights are extracted from the learner and applied to the conformal
+    When ``ips_weighted=True``, propensity weights are estimated by the
+    structure learner and forwarded to the residual learner and conformal
     calibration step for valid coverage under MNAR.
     """
 
@@ -43,18 +43,30 @@ class ProbabilisticMatrixCompletion:
         residual_params: Optional[dict] = None,
         normalize: bool = True,
         random_state: Optional[int] = None,
+        ips_weighted: bool = False,
+        propensity_method: str = "marginal",
+        propensity_clip: float = 0.01,
     ):
         """
         Initialize Probabilistic Matrix Completion model.
 
         Args:
-            structure_method: Method for structure learning
-                ('linear', 'ips_linear')
-            residual_method: Method for residual learning ('iterative_svd', 'sgd')
+            structure_method: Method for structure learning ('linear')
+            residual_method: Method for residual learning
+                ('iterative_svd', 'sgd')
             structured_params: Parameters for structured learner
-            residual_params: Parameters for residual learner (must include 'rank' for residual methods)
+            residual_params: Parameters for residual learner (must include
+                'rank' for residual methods)
             normalize: Whether to normalize the data
             random_state: Random state for reproducibility
+            ips_weighted: If True, estimate propensity weights in the
+                structure learner and apply them to regression, residual
+                learning, and conformal calibration.
+            propensity_method: How to estimate propensities
+                ('marginal' or 'logistic').  Only used when
+                ``ips_weighted=True``.
+            propensity_clip: Minimum propensity value for clipping.
+                Only used when ``ips_weighted=True``.
         """
         self.structure_method = structure_method
         self.residual_method = residual_method
@@ -63,6 +75,9 @@ class ProbabilisticMatrixCompletion:
         self.normalize = normalize
         self.normalization_params: Optional[dict[str, Any]] = None
         self.random_state = random_state
+        self.ips_weighted = ips_weighted
+        self.propensity_method = propensity_method
+        self.propensity_clip = propensity_clip
 
         # Initialize learners (two-layer approach)
         self.structure_learner_ex = self.get_structure_learner()
@@ -96,9 +111,9 @@ class ProbabilisticMatrixCompletion:
         conformal calibration scores are computed on held-out data so that
         get_confidence_interval() produces well-calibrated intervals.
 
-        When an IPS-aware structure learner (ips_linear) is used,
-        propensity weights are automatically extracted and applied to
-        conformal calibration for valid coverage under MNAR.
+        When ``ips_weighted=True``, propensity weights are automatically
+        estimated and applied to regression, residual learning, and conformal
+        calibration for valid coverage under MNAR.
 
         Args:
             X: Input matrix
@@ -139,9 +154,10 @@ class ProbabilisticMatrixCompletion:
 
             rank = self._get_rank()
             self.structure_learner_ex.fit(X_norm, M_train, rank, self.random_state)
+            W = self._get_propensity_weights(self.structure_learner_ex)
             X_struct = self.structure_learner_ex.predict()
             residuals = X_norm - X_struct
-            self.residual_learner_ex.fit(residuals, M_train)
+            self.residual_learner_ex.fit(residuals, M_train, sample_weights=W)
             self.is_fitted = True
 
             if estimate_variance:
@@ -174,7 +190,7 @@ class ProbabilisticMatrixCompletion:
 
     @staticmethod
     def _get_propensity_weights(sl: "StructureLearner") -> Optional[np.ndarray]:
-        """Extract propensity weights from an IPS-aware structure learner."""
+        """Extract propensity weights from the structure learner (None when not IPS)."""
         return getattr(sl, "propensity_weights_", None)
 
     def _fit_ex2_pipeline(self, X_norm: np.ndarray, M_train: np.ndarray) -> None:
@@ -182,9 +198,10 @@ class ProbabilisticMatrixCompletion:
         X2 = X_norm ** 2
         rank = self._get_rank()
         self.structure_learner_ex2.fit(X2, M_train, rank, self.random_state)
+        W2 = self._get_propensity_weights(self.structure_learner_ex2)
         X2_struct = self.structure_learner_ex2.predict()
         residuals_ex2 = X2 - X2_struct
-        self.residual_learner_ex2.fit(residuals_ex2, M_train)
+        self.residual_learner_ex2.fit(residuals_ex2, M_train, sample_weights=W2)
 
     @staticmethod
     def _compute_conformal_scores(
@@ -257,14 +274,16 @@ class ProbabilisticMatrixCompletion:
             rl_ex2 = self.get_residual_learner()
 
             sl_ex.fit(X_norm, fold_train_mask, rank, self.random_state)
+            W_fold = self._get_propensity_weights(sl_ex)
             X_struct = sl_ex.predict()
-            rl_ex.fit(X_norm - X_struct, fold_train_mask)
+            rl_ex.fit(X_norm - X_struct, fold_train_mask, sample_weights=W_fold)
             E_X = X_struct + rl_ex.predict()
 
             X2 = X_norm ** 2
             sl_ex2.fit(X2, fold_train_mask, rank, self.random_state)
+            W2_fold = self._get_propensity_weights(sl_ex2)
             X2_struct = sl_ex2.predict()
-            rl_ex2.fit(X2 - X2_struct, fold_train_mask)
+            rl_ex2.fit(X2 - X2_struct, fold_train_mask, sample_weights=W2_fold)
             E_X2 = X2_struct + rl_ex2.predict()
 
             W = self._get_propensity_weights(sl_ex)
@@ -282,8 +301,9 @@ class ProbabilisticMatrixCompletion:
 
         # Retrain final model on ALL observed data
         self.structure_learner_ex.fit(X_norm, M, rank, self.random_state)
+        W_final = self._get_propensity_weights(self.structure_learner_ex)
         X_struct = self.structure_learner_ex.predict()
-        self.residual_learner_ex.fit(X_norm - X_struct, M)
+        self.residual_learner_ex.fit(X_norm - X_struct, M, sample_weights=W_final)
 
         self._fit_ex2_pipeline(X_norm, M)
 
@@ -357,8 +377,8 @@ class ProbabilisticMatrixCompletion:
 
         Uses a data-driven quantile q from held-out conformal scores instead
         of the Gaussian z-score, providing distribution-free coverage.
-        When an IPS-aware structure learner is used, weighted conformal
-        prediction is applied for valid coverage under MNAR.
+        When ``ips_weighted=True``, weighted conformal prediction is applied
+        for valid coverage under MNAR.
 
         Args:
             confidence_level: Confidence level (e.g., 0.95 for 95% CI)
@@ -412,7 +432,11 @@ class ProbabilisticMatrixCompletion:
         """
         from probmc.core.structure import StructureLearner
 
-        method_params = self.structured_params.get(self.structure_method, {})
+        method_params = dict(self.structured_params.get(self.structure_method, {}))
+        if self.ips_weighted:
+            method_params.setdefault("ips_weighted", True)
+            method_params.setdefault("propensity_method", self.propensity_method)
+            method_params.setdefault("propensity_clip", self.propensity_clip)
         return StructureLearner.create(method=self.structure_method, **method_params)
 
     def _get_rank(self) -> int:
@@ -477,6 +501,9 @@ class ProbabilisticMatrixCompletion:
             "normalize": self.normalize,
             "normalization_params": self.normalization_params,
             "random_state": self.random_state,
+            "ips_weighted": self.ips_weighted,
+            "propensity_method": self.propensity_method,
+            "propensity_clip": self.propensity_clip,
             "structure_learner_ex": self.structure_learner_ex,
             "residual_learner_ex": self.residual_learner_ex,
             "structure_learner_ex2": self.structure_learner_ex2,
@@ -514,6 +541,9 @@ class ProbabilisticMatrixCompletion:
             residual_params=model_state.get("residual_params", {}),
             normalize=model_state.get("normalize", True),
             random_state=model_state.get("random_state", None),
+            ips_weighted=model_state.get("ips_weighted", False),
+            propensity_method=model_state.get("propensity_method", "marginal"),
+            propensity_clip=model_state.get("propensity_clip", 0.01),
         )
 
         model.normalization_params = model_state["normalization_params"]

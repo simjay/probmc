@@ -21,6 +21,10 @@ class ResidualLearner:
     Supports multiple methods:
     - iterative_svd: Iterative SVD with hard rank truncation
     - sgd: Stochastic Gradient Descent matrix factorization
+
+    Both methods accept an optional ``sample_weights`` array.  When
+    provided, the fitting procedure applies IPS weighting so that the
+    approximation targets the debiased population distribution.
     """
 
     def __init__(self, method: str = "iterative_svd", rank: int = 10, **kwargs: Any) -> None:
@@ -37,13 +41,20 @@ class ResidualLearner:
         self.params = kwargs
         self.is_fitted = False
 
-    def fit(self, X: np.ndarray, M: np.ndarray) -> "ResidualLearner":
+    def fit(
+        self,
+        X: np.ndarray,
+        M: np.ndarray,
+        sample_weights: Optional[np.ndarray] = None,
+    ) -> "ResidualLearner":
         """
         Fit the residual learner.
 
         Args:
             X: Residual matrix (X - structured_predictions)
             M: Binary mask
+            sample_weights: Optional per-entry IPS weights (same shape as X).
+                When provided, the learner uses weighted fitting.
 
         Returns:
             Self for chaining
@@ -67,6 +78,10 @@ class IterativeSVDResidualLearner(ResidualLearner):
     Uses iterative matrix completion with SVD decomposition.
     Properly handles missing values by using mean imputation initialization
     and iteratively refining only missing entries.
+
+    When ``sample_weights`` is provided to :meth:`fit`, observed residuals
+    are scaled by SNIPS weights before each SVD step so that the low-rank
+    approximation targets the reweighted (debiased) population residuals.
     """
 
     def __init__(
@@ -77,16 +92,6 @@ class IterativeSVDResidualLearner(ResidualLearner):
         random_state: Optional[int] = None,
         **kwargs: Any,
     ) -> None:
-        """
-        Initialize IterativeSVD residual learner.
-
-        Args:
-            rank: Rank for SVD decomposition
-            max_iter: Maximum iterations for refinement
-            tol: Convergence tolerance
-            random_state: Random seed
-            **kwargs: Additional parameters
-        """
         super().__init__(method="iterative_svd", rank=rank, **kwargs)
         self.max_iter = max_iter
         self.tol = tol
@@ -94,21 +99,20 @@ class IterativeSVDResidualLearner(ResidualLearner):
         self.svd_model = None
         self.X_completed = None
 
-    def fit(self, X: np.ndarray, M: np.ndarray) -> "IterativeSVDResidualLearner":
-        """
-        Fit IterativeSVD model to residuals using iterative refinement.
-
-        Args:
-            X: Residual matrix (X - structured_predictions)
-            M: Binary mask
-
-        Returns:
-            Self for chaining
-        """
+    def fit(
+        self,
+        X: np.ndarray,
+        M: np.ndarray,
+        sample_weights: Optional[np.ndarray] = None,
+    ) -> "IterativeSVDResidualLearner":
         validate_inputs(X, M)
 
         if np.any(M == 1):
-            mean_value = np.mean(X[M == 1])
+            if sample_weights is not None:
+                w_obs = sample_weights[M == 1]
+                mean_value = float(np.average(X[M == 1], weights=w_obs))
+            else:
+                mean_value = np.mean(X[M == 1])
         else:
             mean_value = 0.0
 
@@ -116,10 +120,16 @@ class IterativeSVDResidualLearner(ResidualLearner):
         X_filled[M == 0] = mean_value
 
         for _ in range(self.max_iter):
+            if sample_weights is not None:
+                X_weighted = X_filled.copy()
+                X_weighted[M == 1] = X_filled[M == 1] * sample_weights[M == 1]
+            else:
+                X_weighted = X_filled
+
             self.svd_model = TruncatedSVD(
                 n_components=self.rank, random_state=self.random_state
             )
-            self.svd_model.fit(X_filled)
+            self.svd_model.fit(X_weighted)
 
             X_reconstructed = self.svd_model.inverse_transform(
                 self.svd_model.transform(X_filled)
@@ -137,16 +147,8 @@ class IterativeSVDResidualLearner(ResidualLearner):
         return self
 
     def predict(self) -> np.ndarray:
-        """
-        Predict residuals using fitted IterativeSVD model.
-
-        Returns:
-            Predicted residuals
-        """
         if not self.is_fitted or self.X_completed is None:
             raise ValueError("Model must be fitted before prediction")
-
-        # Return the completed matrix from fitting
         return self.X_completed
 
 
@@ -155,12 +157,12 @@ class SGDResidualLearner(ResidualLearner):
     Stochastic Gradient Descent for residual learning.
 
     Factorizes the residual matrix R ≈ U @ V.T by iterating over
-    observed entries and performing SGD updates.  Uses Surprise's
-    Cython-optimized SVD implementation under the hood for performance,
-    scaling linearly with the number of observed entries and
-    significantly faster than full-SVD approaches on large/sparse
-    matrices.  When ``biased=True``, the prediction additionally
-    includes global mean and per-user/per-item biases.
+    observed entries.
+
+    When ``sample_weights`` is *not* provided, uses Surprise's
+    Cython-optimized SVD implementation for performance.  When
+    ``sample_weights`` *is* provided, falls back to a PyTorch SGD loop
+    with per-entry IPS-weighted MSE loss.
     """
 
     def __init__(
@@ -173,20 +175,6 @@ class SGDResidualLearner(ResidualLearner):
         random_state: Optional[int] = None,
         **kwargs: Any,
     ) -> None:
-        """
-        Initialize SGD residual learner.
-
-        Args:
-            rank: Rank for matrix factorization
-            max_iter: Maximum epochs over observed entries
-            lr: Learning rate
-            lambda_reg: L2 regularization coefficient
-            biased: If True, learn user/item biases and global mean on top
-                of the latent factors. Prediction becomes
-                ``mu + b_u + b_i + U @ V.T`` instead of ``U @ V.T``.
-            random_state: Random seed
-            **kwargs: Additional parameters
-        """
         super().__init__(method="sgd", rank=rank, **kwargs)
         self.max_iter = max_iter
         self.lr = lr
@@ -194,28 +182,22 @@ class SGDResidualLearner(ResidualLearner):
         self.biased = biased
         self.random_state = random_state
 
-    def fit(self, X: np.ndarray, M: np.ndarray) -> "SGDResidualLearner":
-        """
-        Fit SGD model to residuals using Surprise's Cython-optimized SVD.
-
-        Converts ``(X, M)`` to Surprise's (user, item, rating) format,
-        runs ``SVD(biased=False)`` (pure latent-factor SGD without bias
-        terms), then extracts the learned user/item factor matrices into
-        ``self.U`` and ``self.V`` so that ``predict()`` returns
-        ``U @ V.T``.
-
-        Args:
-            X: Residual matrix
-            M: Binary mask
-
-        Returns:
-            Self for chaining
-        """
+    def fit(
+        self,
+        X: np.ndarray,
+        M: np.ndarray,
+        sample_weights: Optional[np.ndarray] = None,
+    ) -> "SGDResidualLearner":
         validate_inputs(X, M)
 
+        if sample_weights is not None:
+            return self._fit_weighted(X, M, sample_weights)
+        return self._fit_surprise(X, M)
+
+    def _fit_surprise(self, X: np.ndarray, M: np.ndarray) -> "SGDResidualLearner":
+        """Unweighted path using Surprise's Cython-optimized SVD."""
         n_rows, n_cols = X.shape
 
-        # Convert (X, M) to Surprise (user, item, rating) format
         obs_rows, obs_cols = np.where(M == 1)
         ratings = X[obs_rows, obs_cols].astype(np.float64)
 
@@ -243,9 +225,6 @@ class SGDResidualLearner(ResidualLearner):
         )
         algo.fit(trainset)
 
-        # Extract factor matrices.
-        # Surprise stores factors indexed by internal ids; we need to map
-        # them back to the original row/column indices.
         self.U = np.zeros((n_rows, self.rank), dtype=np.float64)
         self.V = np.zeros((n_cols, self.rank), dtype=np.float64)
 
@@ -269,13 +248,59 @@ class SGDResidualLearner(ResidualLearner):
         self.is_fitted = True
         return self
 
-    def predict(self) -> np.ndarray:
-        """
-        Predict residuals using fitted U and V.
+    def _fit_weighted(
+        self, X: np.ndarray, M: np.ndarray, sample_weights: np.ndarray
+    ) -> "SGDResidualLearner":
+        """IPS-weighted path using PyTorch SGD with per-entry weighted MSE."""
+        import torch
+        import torch.nn as nn
 
-        Returns:
-            Predicted residuals
-        """
+        if self.random_state is not None:
+            torch.manual_seed(self.random_state)
+
+        n_rows, n_cols = X.shape
+        obs_rows, obs_cols = np.where(M == 1)
+        ratings = X[obs_rows, obs_cols].astype(np.float32)
+        w = sample_weights[obs_rows, obs_cols].astype(np.float32)
+
+        users_t = torch.from_numpy(obs_rows.astype(np.int64))
+        items_t = torch.from_numpy(obs_cols.astype(np.int64))
+        ratings_t = torch.from_numpy(ratings)
+        weights_t = torch.from_numpy(w)
+
+        user_emb = nn.Embedding(n_rows, self.rank)
+        item_emb = nn.Embedding(n_cols, self.rank)
+        nn.init.xavier_normal_(user_emb.weight)
+        nn.init.xavier_normal_(item_emb.weight)
+
+        params = list(user_emb.parameters()) + list(item_emb.parameters())
+        optimizer = torch.optim.SGD(params, lr=self.lr, weight_decay=self.lambda_reg)
+        loss_fn = nn.MSELoss(reduction="none")
+
+        n_obs = len(ratings)
+        batch_size = min(4096, n_obs)
+
+        for _ in range(self.max_iter):
+            perm = torch.randperm(n_obs)
+            for start in range(0, n_obs, batch_size):
+                idx = perm[start : start + batch_size]
+                u_e = user_emb(users_t[idx])
+                i_e = item_emb(items_t[idx])
+                pred = (u_e * i_e).sum(dim=1)
+                per_sample = loss_fn(pred, ratings_t[idx])
+                loss = torch.mean(weights_t[idx] * per_sample)
+                optimizer.zero_grad()
+                loss.backward()
+                optimizer.step()
+
+        with torch.no_grad():
+            self.U = user_emb.weight.numpy().copy()
+            self.V = item_emb.weight.numpy().copy()
+
+        self.is_fitted = True
+        return self
+
+    def predict(self) -> np.ndarray:
         if not self.is_fitted:
             raise ValueError("Model must be fitted before prediction")
 
