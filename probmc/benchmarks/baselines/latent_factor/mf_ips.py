@@ -21,7 +21,8 @@ is adapted from RecBole-Debias:
 Adaptations from RecBole-Debias to probmc's Baseline interface:
   - Removed RecBole framework dependencies (config, dataset, interaction)
   - Input is (X, M) numpy arrays instead of RecBole interaction objects
-  - Propensity estimation uses probmc.core.propensity.estimate_propensities
+  - Propensity estimation uses marginal-item propensities (Schnabel et al.)
+    computed inline to keep this baseline self-contained
   - predict() returns a full matrix via U @ V.T
 """
 
@@ -32,7 +33,6 @@ import torch
 import torch.nn as nn
 
 from probmc.benchmarks.baselines.base import Baseline
-from probmc.core.propensity import estimate_propensities
 
 
 class _MFIPSModel(nn.Module):
@@ -96,15 +96,14 @@ class MFIPSBaseline(Baseline):
 
         self._n_users, self._n_items = X.shape
 
-        # Estimate propensity scores (raw probabilities, not 1/p)
-        # estimate_propensities returns W = 1/p already, so invert back
-        W_inv = estimate_propensities(M, clip_min=self.propensity_clip)
-        propensity = 1.0 / W_inv
+        # Marginal-item propensity: p_j = (#users who rated j) / n_users
+        # following Schnabel et al. (2016) / RecBole-Debias
+        p_item = M.sum(axis=0) / self._n_users
+        p_item = np.clip(p_item, self.propensity_clip, None)
 
         obs_rows, obs_cols = np.where(M == 1)
         ratings = X[obs_rows, obs_cols].astype(np.float32)
-        # Per-observation propensity (raw p_ij, not inverted)
-        p_obs = propensity[obs_rows, obs_cols].astype(np.float32)
+        p_obs = p_item[obs_cols].astype(np.float32)
 
         users_t = torch.from_numpy(obs_rows.astype(np.int64))
         items_t = torch.from_numpy(obs_cols.astype(np.int64))
