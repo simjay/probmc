@@ -20,7 +20,6 @@ from probmc.core.utils import (
 from probmc.core.propensity import (
     compute_snips_weights,
     estimate_propensities,
-    estimate_propensities_logistic,
 )
 from probmc.core.split import split_k_folds, split_train_test
 from probmc.core.metrics import (
@@ -48,7 +47,6 @@ __all__ = [
     "normalize_matrix",
     "denormalize_matrix",
     "estimate_propensities",
-    "estimate_propensities_logistic",
     "compute_snips_weights",
     "split_k_folds",
     "split_train_test",

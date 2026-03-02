@@ -44,7 +44,6 @@ class ProbabilisticMatrixCompletion:
         normalize: bool = True,
         random_state: Optional[int] = None,
         ips_weighted: bool = False,
-        propensity_method: str = "marginal",
         propensity_clip: float = 0.01,
     ):
         """
@@ -62,9 +61,6 @@ class ProbabilisticMatrixCompletion:
             ips_weighted: If True, estimate propensity weights in the
                 structure learner and apply them to regression, residual
                 learning, and conformal calibration.
-            propensity_method: How to estimate propensities
-                ('marginal' or 'logistic').  Only used when
-                ``ips_weighted=True``.
             propensity_clip: Minimum propensity value for clipping.
                 Only used when ``ips_weighted=True``.
         """
@@ -76,7 +72,6 @@ class ProbabilisticMatrixCompletion:
         self.normalization_params: Optional[dict[str, Any]] = None
         self.random_state = random_state
         self.ips_weighted = ips_weighted
-        self.propensity_method = propensity_method
         self.propensity_clip = propensity_clip
 
         # Initialize learners (two-layer approach)
@@ -435,7 +430,6 @@ class ProbabilisticMatrixCompletion:
         method_params = dict(self.structured_params.get(self.structure_method, {}))
         if self.ips_weighted:
             method_params.setdefault("ips_weighted", True)
-            method_params.setdefault("propensity_method", self.propensity_method)
             method_params.setdefault("propensity_clip", self.propensity_clip)
         return StructureLearner.create(method=self.structure_method, **method_params)
 
@@ -502,7 +496,6 @@ class ProbabilisticMatrixCompletion:
             "normalization_params": self.normalization_params,
             "random_state": self.random_state,
             "ips_weighted": self.ips_weighted,
-            "propensity_method": self.propensity_method,
             "propensity_clip": self.propensity_clip,
             "structure_learner_ex": self.structure_learner_ex,
             "residual_learner_ex": self.residual_learner_ex,
@@ -542,7 +535,6 @@ class ProbabilisticMatrixCompletion:
             normalize=model_state.get("normalize", True),
             random_state=model_state.get("random_state", None),
             ips_weighted=model_state.get("ips_weighted", False),
-            propensity_method=model_state.get("propensity_method", "marginal"),
             propensity_clip=model_state.get("propensity_clip", 0.01),
         )
 

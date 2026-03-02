@@ -1,8 +1,9 @@
 """
 MF-IPS (IPS-weighted Matrix Factorization) baseline.
 
-The core SGD training loop (user/item embeddings with IPS-weighted MSE loss)
-is adapted from RecBole-Debias:
+Faithful re-implementation of MF_IPS from RecBole-Debias, matching its
+default optimizer (Adam), learning rate (0.001), weight_decay (0.0), and
+propensity normalization (count / max_count):
 
     https://github.com/JingsenZhang/Recbole-Debias/blob/master/
         recbole_debias/model/debiased_recommender/mf_ips.py
@@ -21,8 +22,7 @@ is adapted from RecBole-Debias:
 Adaptations from RecBole-Debias to probmc's Baseline interface:
   - Removed RecBole framework dependencies (config, dataset, interaction)
   - Input is (X, M) numpy arrays instead of RecBole interaction objects
-  - Propensity estimation uses marginal-item propensities (Schnabel et al.)
-    computed inline to keep this baseline self-contained
+  - Item-popularity propensity computed inline (count / max_count)^eta
   - predict() returns a full matrix via U @ V.T
 """
 
@@ -65,18 +65,18 @@ class MFIPSBaseline(Baseline):
     """
     IPS-weighted Matrix Factorization (Schnabel et al., 2016).
 
-    Core training logic adapted from RecBole-Debias (MIT license).
-    Per-entry MSE is weighted by ``1 / (propensity + 1e-7)`` following
-    the original RecBole-Debias implementation.
+    Faithful adaptation of RecBole-Debias MF_IPS (MIT license).
+    Optimizer, learning rate, weight decay, and propensity normalization
+    all match RecBole-Debias defaults.
     """
 
     def __init__(
         self,
         n_factors: int = 10,
-        n_epochs: int = 50,
-        lr: float = 0.01,
-        lambda_reg: float = 0.02,
-        propensity_clip: float = 0.01,
+        n_epochs: int = 200,
+        lr: float = 0.001,
+        weight_decay: float = 0.0,
+        eta: float = 1.0,
         random_state: int = 42,
         **kwargs: Any,
     ) -> None:
@@ -84,8 +84,8 @@ class MFIPSBaseline(Baseline):
         self.n_factors = n_factors
         self.n_epochs = n_epochs
         self.lr = lr
-        self.lambda_reg = lambda_reg
-        self.propensity_clip = propensity_clip
+        self.weight_decay = weight_decay
+        self.eta = eta
         self.random_state = random_state
         self._model: Optional[_MFIPSModel] = None
         self._n_users: int = 0
@@ -96,14 +96,16 @@ class MFIPSBaseline(Baseline):
 
         self._n_users, self._n_items = X.shape
 
-        # Marginal-item propensity: p_j = (#users who rated j) / n_users
-        # following Schnabel et al. (2016) / RecBole-Debias
-        p_item = M.sum(axis=0) / self._n_users
-        p_item = np.clip(p_item, self.propensity_clip, None)
+        # RecBole-Debias propensity: p_j = (count_j / max_count)^eta
+        item_counts = np.asarray(M.sum(axis=0)).ravel().astype(np.float64)
+        max_count = item_counts.max()
+        if max_count == 0:
+            max_count = 1.0
+        p_item = np.power(item_counts / max_count, self.eta).astype(np.float32)
 
         obs_rows, obs_cols = np.where(M == 1)
         ratings = X[obs_rows, obs_cols].astype(np.float32)
-        p_obs = p_item[obs_cols].astype(np.float32)
+        p_obs = p_item[obs_cols]
 
         users_t = torch.from_numpy(obs_rows.astype(np.int64))
         items_t = torch.from_numpy(obs_cols.astype(np.int64))
@@ -111,21 +113,22 @@ class MFIPSBaseline(Baseline):
         propensity_t = torch.from_numpy(p_obs)
 
         self._model = _MFIPSModel(self._n_users, self._n_items, self.n_factors)
-        optimizer = torch.optim.SGD(
-            self._model.parameters(), lr=self.lr, weight_decay=self.lambda_reg
+        optimizer = torch.optim.Adam(
+            self._model.parameters(),
+            lr=self.lr,
+            weight_decay=self.weight_decay,
         )
         loss_fn = nn.MSELoss(reduction="none")
 
         self._model.train()
         n_obs = len(ratings)
-        batch_size = min(4096, n_obs)
+        batch_size = min(2048, n_obs)
 
         for _ in range(self.n_epochs):
             perm = torch.randperm(n_obs)
             for start in range(0, n_obs, batch_size):
                 idx = perm[start: start + batch_size]
                 output = self._model(users_t[idx], items_t[idx])
-                # RecBole-Debias: mean(1 / (weight + 1e-7) * mse_loss)
                 per_sample_loss = loss_fn(output, ratings_t[idx])
                 loss = torch.mean(
                     1.0 / (propensity_t[idx] + 1e-7) * per_sample_loss

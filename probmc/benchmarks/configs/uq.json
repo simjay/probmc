@@ -77,24 +77,6 @@
           "estimate_variance": true,
           "cv": true,
           "ips_weighted": true
-        },
-        {
-          "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "iterative_svd", "max_iter": 50},
-          "rank": 10,
-          "estimate_variance": true,
-          "cv": false,
-          "ips_weighted": true,
-          "propensity_method": "logistic"
-        },
-        {
-          "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "iterative_svd", "max_iter": 50},
-          "rank": 10,
-          "estimate_variance": true,
-          "cv": true,
-          "ips_weighted": true,
-          "propensity_method": "logistic"
         }
       ]
     },
@@ -134,24 +116,6 @@
           "estimate_variance": true,
           "cv": true,
           "ips_weighted": true
-        },
-        {
-          "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "iterative_svd", "max_iter": 50},
-          "rank": 10,
-          "estimate_variance": true,
-          "cv": false,
-          "ips_weighted": true,
-          "propensity_method": "logistic"
-        },
-        {
-          "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "iterative_svd", "max_iter": 50},
-          "rank": 10,
-          "estimate_variance": true,
-          "cv": true,
-          "ips_weighted": true,
-          "propensity_method": "logistic"
         }
       ]
     },

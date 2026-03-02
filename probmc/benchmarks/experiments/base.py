@@ -196,7 +196,6 @@ class BaseExperiment(ABC):
             normalize=settings.get("normalize", True),
             random_state=random_state,
             ips_weighted=settings.get("ips_weighted", False),
-            propensity_method=settings.get("propensity_method", "marginal"),
             propensity_clip=settings.get("propensity_clip", 0.01),
         )
 

@@ -100,7 +100,7 @@ class AccuracyExperiment(BaseExperiment):
                 "residual": config["residual"],
             }
             for key in ("rank", "normalize", "estimate_variance", "cv",
-                        "ips_weighted", "propensity_method", "propensity_clip"):
+                        "ips_weighted", "propensity_clip"):
                 if key in config:
                     self.settings[key] = config[key]
 
@@ -123,8 +123,7 @@ class AccuracyExperiment(BaseExperiment):
         rank = self.settings.get("rank", 10)
         base = f"{s_method}+{r_method}(r={rank})"
         if self.settings.get("ips_weighted"):
-            pm = self.settings.get("propensity_method", "marginal")
-            base += "/ips" if pm == "marginal" else f"/ips-{pm}"
+            base += "/ips"
         if self.settings.get("estimate_variance"):
             base += "/cv+" if self.settings.get("cv") else "/holdout"
         return base

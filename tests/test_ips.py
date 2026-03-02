@@ -2,9 +2,9 @@
 Tests for IPS (Inverse Propensity Scoring) support in probmc.
 
 Covers:
-- Propensity estimation (marginal and logistic) from observation mask
+- Propensity estimation (marginal) from observation mask
 - SNIPS weight computation
-- LinearStructureLearner with ips_weighted=True (marginal and logistic)
+- LinearStructureLearner with ips_weighted=True
 - IterativeSVDResidualLearner and SGDResidualLearner with sample_weights
 - ProbabilisticMatrixCompletion(ips_weighted=True) end-to-end
 - Weighted conformal quantile
@@ -17,7 +17,6 @@ import pytest
 from probmc.core.propensity import (
     compute_snips_weights,
     estimate_propensities,
-    estimate_propensities_logistic,
 )
 from probmc.core.residual import (
     IterativeSVDResidualLearner,
@@ -132,53 +131,6 @@ class TestSNIPSWeights:
 
 
 # ---------------------------------------------------------------------------
-# Part 1c: Logistic propensity estimation
-# ---------------------------------------------------------------------------
-
-class TestLogisticPropensity:
-
-    def test_shape_and_positivity(self, mnar_data):
-        _, M, _ = mnar_data
-        rng = np.random.RandomState(0)
-        rank = 3
-        U = rng.randn(M.shape[0], rank)
-        V = rng.randn(M.shape[1], rank)
-        W = estimate_propensities_logistic(M, U, V, clip_min=0.01, random_state=0)
-        assert W.shape == M.shape
-        assert np.all(W > 0)
-
-    def test_snips_normalised(self, mnar_data):
-        """Logistic weights should also be SNIPS-normalised."""
-        _, M, _ = mnar_data
-        rng = np.random.RandomState(0)
-        rank = 3
-        U = rng.randn(M.shape[0], rank)
-        V = rng.randn(M.shape[1], rank)
-        W = estimate_propensities_logistic(M, U, V, clip_min=0.01, random_state=0)
-        assert W.sum() == pytest.approx(W.size, rel=1e-6)
-
-    def test_differs_from_marginal(self, mnar_data):
-        """Logistic propensities should differ from marginal (entry-varying)."""
-        _, M, _ = mnar_data
-        rng = np.random.RandomState(0)
-        U = rng.randn(M.shape[0], 3)
-        V = rng.randn(M.shape[1], 3)
-        W_marginal = estimate_propensities(M)
-        W_logistic = estimate_propensities_logistic(M, U, V, random_state=0)
-        assert not np.allclose(W_marginal, W_logistic)
-
-    def test_not_column_constant(self, mnar_data):
-        """Logistic weights should vary across rows (user-dependent)."""
-        _, M, _ = mnar_data
-        rng = np.random.RandomState(0)
-        U = rng.randn(M.shape[0], 3)
-        V = rng.randn(M.shape[1], 3)
-        W = estimate_propensities_logistic(M, U, V, random_state=0)
-        col0 = W[:, 0]
-        assert not np.all(col0 == col0[0])
-
-
-# ---------------------------------------------------------------------------
 # Part 2: LinearStructureLearner with ips_weighted=True
 # ---------------------------------------------------------------------------
 
@@ -223,25 +175,6 @@ class TestLinearStructureLearnerIPS:
         assert isinstance(sl, LinearStructureLearner)
         with pytest.raises(ValueError):
             StructureLearner.create("ips_linear")
-
-    def test_logistic_propensity_method(self, mnar_data):
-        """propensity_method='logistic' should produce valid predictions."""
-        X, M, _ = mnar_data
-        sl = LinearStructureLearner(ips_weighted=True, propensity_method="logistic")
-        sl.fit(X, M, rank=3, random_state=42)
-        pred = sl.predict()
-        assert pred.shape == X.shape
-        assert np.all(np.isfinite(pred))
-        assert sl.propensity_weights_ is not None
-
-    def test_logistic_differs_from_marginal(self, mnar_data):
-        """Logistic and marginal propensity methods should give different results."""
-        X, M, _ = mnar_data
-        sl_m = LinearStructureLearner(ips_weighted=True, propensity_method="marginal")
-        sl_m.fit(X, M, rank=3, random_state=42)
-        sl_l = LinearStructureLearner(ips_weighted=True, propensity_method="logistic")
-        sl_l.fit(X, M, rank=3, random_state=42)
-        assert not np.allclose(sl_m.propensity_weights_, sl_l.propensity_weights_)
 
     def test_svd_decoupled_from_ips(self, mnar_data):
         """SVD latent factors should be identical to plain linear (no IPS in SVD)."""
@@ -338,22 +271,6 @@ class TestIPSWeightedModel:
             residual_method="sgd",
             residual_params={"sgd": {"rank": 3, "max_iter": 10, "lr": 0.01}},
             ips_weighted=True,
-            random_state=42,
-        )
-        model.fit(X, M)
-        pred = model.predict()
-        assert pred.shape == X.shape
-        assert np.all(np.isfinite(pred))
-
-    def test_ips_weighted_logistic(self, mnar_data):
-        """ips_weighted=True + propensity_method='logistic' end-to-end."""
-        X, M, _ = mnar_data
-        model = ProbabilisticMatrixCompletion(
-            structure_method="linear",
-            residual_method="iterative_svd",
-            residual_params={"iterative_svd": {"rank": 3, "max_iter": 5}},
-            ips_weighted=True,
-            propensity_method="logistic",
             random_state=42,
         )
         model.fit(X, M)

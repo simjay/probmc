@@ -55,7 +55,7 @@ class UQExperiment(BaseExperiment):
                 "residual": config["residual"],
             }
             for key in ("rank", "normalize", "cv",
-                        "ips_weighted", "propensity_method", "propensity_clip"):
+                        "ips_weighted", "propensity_clip"):
                 if key in config:
                     self.settings[key] = config[key]
             self.settings["estimate_variance"] = True
@@ -63,8 +63,7 @@ class UQExperiment(BaseExperiment):
             rank = self.settings.get("rank", 10)
             base = f"{self.structure_method}+{self.residual_method}(r={rank})"
             if self.settings.get("ips_weighted"):
-                pm = self.settings.get("propensity_method", "marginal")
-                base += "/ips" if pm == "marginal" else f"/ips-{pm}"
+                base += "/ips"
             cv_mode = self.settings.get("cv", False)
             base += "/cv+" if cv_mode else "/holdout"
             self.name = config.get("name") or base

@@ -15,7 +15,7 @@ from probmc.core.utils import (
     validate_inputs,
 )
 
-_IPS_PARAMS = frozenset({"ips_weighted", "propensity_clip", "propensity_method"})
+_IPS_PARAMS = frozenset({"ips_weighted", "propensity_clip"})
 
 
 class StructureLearner:
@@ -105,7 +105,6 @@ class LinearStructureLearner(StructureLearner):
         closed_form: bool = True,
         ips_weighted: bool = False,
         propensity_clip: float = 0.01,
-        propensity_method: str = "marginal",
         **kwargs: Any,
     ) -> None:
         super().__init__(
@@ -113,13 +112,11 @@ class LinearStructureLearner(StructureLearner):
             closed_form=closed_form,
             ips_weighted=ips_weighted,
             propensity_clip=propensity_clip,
-            propensity_method=propensity_method,
             **kwargs,
         )
         self.closed_form = closed_form
         self.ips_weighted = ips_weighted
         self.propensity_clip = propensity_clip
-        self.propensity_method = propensity_method
         self.model: Optional[Any] = None
         self.U: Optional[np.ndarray] = None
         self.V: Optional[np.ndarray] = None
@@ -142,18 +139,11 @@ class LinearStructureLearner(StructureLearner):
 
         sample_weight = None
         if self.ips_weighted:
-            if self.propensity_method == "logistic":
-                from probmc.core.propensity import estimate_propensities_logistic
+            from probmc.core.propensity import estimate_propensities
 
-                self.propensity_weights_ = estimate_propensities_logistic(
-                    M, self.U, self.V, clip_min=self.propensity_clip
-                )
-            else:
-                from probmc.core.propensity import estimate_propensities
-
-                self.propensity_weights_ = estimate_propensities(
-                    M, clip_min=self.propensity_clip
-                )
+            self.propensity_weights_ = estimate_propensities(
+                M, clip_min=self.propensity_clip
+            )
             sample_weight = self.propensity_weights_[row_idx, col_idx]
 
         lr_params = {
