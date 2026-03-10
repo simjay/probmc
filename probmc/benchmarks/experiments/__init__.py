@@ -1,15 +1,12 @@
 """
 Experiment package for probabilistic matrix completion.
 
-Provides AccuracyExperiment, UQExperiment, and ExperimentResult.
+Provides Experiment and ExperimentResult.
 """
 
-from probmc.benchmarks.experiments.base import ExperimentResult
-from probmc.benchmarks.experiments.accuracy import AccuracyExperiment
-from probmc.benchmarks.experiments.uq import UQExperiment
+from probmc.benchmarks.experiments.accuracy import Experiment, ExperimentResult
 
 __all__ = [
-    "AccuracyExperiment",
+    "Experiment",
     "ExperimentResult",
-    "UQExperiment",
 ]

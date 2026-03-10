@@ -1,7 +1,7 @@
 """
 Benchmarks package for ProbMC.
 
-Provides Benchmark, BenchmarkResult, AccuracyExperiment, and ExperimentResult.
+Provides Benchmark, BenchmarkResult, Experiment, and ExperimentResult.
 
 Baselines are organised by category under ``baselines/``:
   - bias/          (global_mean, bias_only)
@@ -16,11 +16,11 @@ instantiate baselines by name.
 """
 
 from probmc.benchmarks.benchmark import Benchmark, BenchmarkResult
-from probmc.benchmarks.experiments import AccuracyExperiment, ExperimentResult
+from probmc.benchmarks.experiments import Experiment, ExperimentResult
 
 __all__ = [
     "Benchmark",
     "BenchmarkResult",
-    "AccuracyExperiment",
+    "Experiment",
     "ExperimentResult",
 ]

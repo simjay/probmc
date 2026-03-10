@@ -1,80 +1,97 @@
 """
-Accuracy Experiment: compares methods (ProbMC + baselines) on accuracy metrics.
+Experiment module: runs a single ProbMC or baseline experiment.
 
-Used by Benchmark for missingness, robustness, cold_start suites.
+Used by Benchmark for all suites (missingness, robustness, cold_start, UQ).
 """
 
-from typing import Any, Dict, Optional, Tuple
+import time
+import tracemalloc
+from typing import Any, Dict, Optional, Tuple, Union
 
 import numpy as np
 
+from probmc.core import split_train_test
 from probmc.core.metrics import compute_all_metrics
 from probmc.core.model import ProbabilisticMatrixCompletion
 
-from probmc.benchmarks.experiments.base import BaseExperiment, ExperimentResult
 
-
-class AccuracyExperiment(BaseExperiment):
+class ExperimentResult:
     """
-    Accuracy experiment: ProbMC or baseline, outputs RMSE/MAE etc.
+    Result of running a single experiment.
 
-    Supports baselines and ProbMC. estimate_variance optional.
-    Metrics: scalars only (calibration curve omitted for aggregation).
+    Attributes:
+        metrics: Dictionary of evaluation metrics (RMSE, MAE, etc.)
+        performance: Dictionary of performance metrics (time, memory)
+        metadata: Dictionary of experiment metadata (methods, settings)
+        model: Trained model (optional, for inspection)
     """
 
     def __init__(
         self,
-        structure_method: Optional[str] = None,
-        residual_method: Optional[str] = None,
-        dataset: Optional[Tuple[np.ndarray, np.ndarray]] = None,
-        settings: Optional[Dict[str, Any]] = None,
-        metadata: Optional[Dict[str, Any]] = None,
-        name: Optional[str] = None,
-        random_state: int = 42,
-        config: Optional[Dict[str, Any]] = None,
-        method: Optional[str] = None,
+        metrics: Dict[str, Any],
+        performance: Dict[str, float],
+        metadata: Dict[str, Any],
+        model: Optional[Union[ProbabilisticMatrixCompletion, Any]] = None,
     ):
-        if config is not None:
-            dataset = config.get("dataset")
-            if dataset is None:
-                raise ValueError("config must contain 'dataset' key")
-            self._init_from_config(config)
-            settings = self.settings
-            metadata = self.extra_metadata
-            name = self.name
-        elif method is not None:
-            self.method = method
-            self.structure_method = None
-            self.residual_method = None
-            self.is_baseline = True
-            self.test_mask = None
-            settings = settings or {}
-            metadata = metadata or {}
-            name = name
-        else:
-            self.method = None
-            self.structure_method = structure_method
-            self.residual_method = residual_method
-            self.is_baseline = False
-            self.test_mask = None
-            settings = settings or {}
-            metadata = metadata or {}
-            name = name
+        self.metrics = metrics
+        self.performance = performance
+        self.metadata = metadata
+        self.model = model
 
+    def __repr__(self) -> str:
+        return (
+            f"ExperimentResult(\n"
+            f"  metrics={self.metrics},\n"
+            f"  performance={self.performance},\n"
+            f"  metadata={self.metadata.get('name', 'unknown')}\n"
+            f")"
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        """Convert to dictionary (without model)."""
+        return {
+            "metrics": self.metrics,
+            "performance": self.performance,
+            "metadata": self.metadata,
+        }
+
+
+class Experiment:
+    """
+    Single experiment: ProbMC or baseline, with optional UQ.
+
+    Supports baselines and ProbMC variants.  When ``estimate_variance`` is
+    enabled, calibration curves and selective-risk dicts are included in
+    the output metrics.
+    """
+
+    def __init__(
+        self,
+        config: Dict[str, Any],
+        random_state: int = 42,
+    ):
+        dataset = config.get("dataset")
         if dataset is None:
-            raise ValueError("dataset must be provided")
+            raise ValueError("config must contain 'dataset' key")
+
+        self._init_from_config(config)
 
         self.X, self.M = dataset
         self.random_state = random_state
-        if config is None:
-            self.settings = settings or {}
-            self.extra_metadata = metadata or {}
-        self.name = getattr(self, "name", None) or name or self._default_name()
+        self.name = getattr(self, "name", None) or self._default_name()
 
         if self.X.shape != self.M.shape:
             raise ValueError(f"X and M must have same shape. Got X: {self.X.shape}, M: {self.M.shape}")
         if self.M.sum() == 0:
             raise ValueError("Mask M has no observed entries")
+
+    @classmethod
+    def from_config(cls, config: Dict[str, Any], random_state: int = 42) -> "Experiment":
+        return cls(config=config, random_state=random_state)
+
+    # ------------------------------------------------------------------
+    # Config parsing
+    # ------------------------------------------------------------------
 
     def _init_from_config(self, config: Dict[str, Any]) -> None:
         if "method" in config:
@@ -125,12 +142,89 @@ class AccuracyExperiment(BaseExperiment):
         if self.settings.get("ips_weighted"):
             base += "/ips"
         if self.settings.get("estimate_variance"):
-            base += "/cv+" if self.settings.get("cv") else "/holdout"
+            cal = self.settings.get("calibration", "conformal")
+            if cal == "gaussian":
+                base += "/gaussian"
+            else:
+                base += "/cv+" if self.settings.get("cv") else "/holdout"
         return base
 
-    @classmethod
-    def from_config(cls, config: Dict[str, Any], random_state: int = 42) -> "AccuracyExperiment":
-        return cls(config=config, random_state=random_state)
+    # ------------------------------------------------------------------
+    # Run flow
+    # ------------------------------------------------------------------
+
+    def run(
+        self,
+        return_model: bool = False,
+        use_test_split: bool = True,
+        test_ratio: float = 0.2,
+    ) -> ExperimentResult:
+        """Run the experiment: train model and collect metrics."""
+        if getattr(self, "test_mask", None) is not None:
+            train_mask = self.M
+            eval_mask = self.test_mask
+            n_train = int(train_mask.sum())
+            n_test = int(eval_mask.sum())
+            has_test_set = True
+        elif use_test_split:
+            train_mask, test_mask = split_train_test(
+                self.M, test_ratio=test_ratio, random_state=self.random_state
+            )
+            eval_mask = test_mask
+            n_train = int(train_mask.sum())
+            n_test = int(test_mask.sum())
+            has_test_set = True
+        else:
+            train_mask = self.M
+            eval_mask = self.M
+            n_train = int(self.M.sum())
+            n_test = 0
+            has_test_set = False
+
+        tracemalloc.start()
+        start_time = time.time()
+
+        model = self._fit_model(train_mask)
+
+        train_time = time.time() - start_time
+        _, peak_mem = tracemalloc.get_traced_memory()
+        tracemalloc.stop()
+
+        start_time = time.time()
+        X_pred, X_var = self._predict(model, train_mask, eval_mask, has_test_set)
+        predict_time = time.time() - start_time
+
+        metrics = self._compute_metrics(self.X, X_pred, eval_mask, X_var=X_var)
+
+        if X_var is not None:
+            metrics["mean_variance"] = float(np.mean(X_var[eval_mask == 1]))
+            metrics["std_variance"] = float(np.std(X_var[eval_mask == 1]))
+
+        performance = {
+            "train_time_s": float(train_time),
+            "predict_time_s": float(predict_time),
+            "total_time_s": float(train_time + predict_time),
+            "peak_memory_mb": float(peak_mem / 1024 / 1024),
+        }
+
+        metadata = self._build_metadata(
+            model, n_train, n_test, has_test_set, test_ratio
+        )
+        metadata.update(self.extra_metadata)
+        metadata.update(
+            {f"setting_{k}": v for k, v in self.settings.items()}
+        )
+
+        return ExperimentResult(
+            metrics=metrics,
+            performance=performance,
+            metadata=metadata,
+            model=model if return_model else None,
+        )
+
+    # ------------------------------------------------------------------
+    # Model creation, fitting, prediction, metrics
+    # ------------------------------------------------------------------
 
     def _fit_model(self, train_mask: np.ndarray) -> Any:
         self._conformal_scores = None
@@ -178,12 +272,18 @@ class AccuracyExperiment(BaseExperiment):
     ) -> Dict[str, Any]:
         scores = getattr(self, "_conformal_scores", None)
         metrics_dict = compute_all_metrics(X_true, X_pred, X_var, M, conformal_scores=scores)
-        metrics = {}
+        metrics: Dict[str, Any] = {}
         for key, value in metrics_dict.items():
             if key == "calibration":
-                continue
+                cal = value
+                metrics["calibration"] = {
+                    "confidence_levels": cal["confidence_levels"].tolist(),
+                    "empirical_coverage": cal["empirical_coverage"].tolist(),
+                }
             elif isinstance(value, (int, float, np.number)):
                 metrics[key] = float(value)
+            elif isinstance(value, dict):
+                metrics[key] = {float(k): float(v) for k, v in value.items()}
             else:
                 continue
         return metrics
@@ -202,6 +302,7 @@ class AccuracyExperiment(BaseExperiment):
                 "method": self.method,
                 "type": "baseline",
                 "category": "baseline",
+                "supports_uq": hasattr(model, "supports_uq") and model.supports_uq(),
                 "random_state": self.random_state,
                 "data_shape": self.X.shape,
                 "n_observed": int(self.M.sum()),
@@ -229,3 +330,39 @@ class AccuracyExperiment(BaseExperiment):
             "n_train": n_train,
             "n_test": n_test,
         }
+
+    # ------------------------------------------------------------------
+    # Helpers
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _build_probmc_model(
+        settings: Dict[str, Any], random_state: int
+    ) -> ProbabilisticMatrixCompletion:
+        """Build a ProbabilisticMatrixCompletion from nested settings dict."""
+        s_cfg = settings["structure"]
+        r_cfg = settings["residual"]
+        s_method = s_cfg["method"]
+        r_method = r_cfg["method"]
+        s_params = {k: v for k, v in s_cfg.items() if k != "method"}
+        r_params = {k: v for k, v in r_cfg.items() if k != "method"}
+        rank = settings.get("rank", 10)
+        r_params["rank"] = rank
+        return ProbabilisticMatrixCompletion(
+            structure_method=s_method,
+            residual_method=r_method,
+            structured_params={s_method: s_params} if s_params else {},
+            residual_params={r_method: r_params},
+            normalize=settings.get("normalize", True),
+            random_state=random_state,
+            ips_weighted=settings.get("ips_weighted", False),
+            propensity_clip=settings.get("propensity_clip", 0.01),
+            calibration=settings.get("calibration", "conformal"),
+        )
+
+    def _create_baseline(self, method: str, **kwargs: Any) -> Any:
+        """Create and return a baseline instance from the registry."""
+        from probmc.benchmarks.baselines import get_baseline_class
+
+        baseline_class = get_baseline_class(method)
+        return baseline_class(**kwargs)

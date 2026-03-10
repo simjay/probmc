@@ -66,6 +66,13 @@
           "rank": 10,
           "estimate_variance": false,
           "ips_weighted": true
+        },
+        {
+          "structure": {"method": "linear", "closed_form": true},
+          "residual": {"method": "sgd", "max_iter": 50, "lr": 0.01},
+          "rank": 10,
+          "estimate_variance": false,
+          "ips_weighted": true
         }
       ]
     },
@@ -90,6 +97,13 @@
         {
           "structure": {"method": "linear", "closed_form": true},
           "residual": {"method": "iterative_svd", "max_iter": 20},
+          "rank": 10,
+          "estimate_variance": false,
+          "ips_weighted": true
+        },
+        {
+          "structure": {"method": "linear", "closed_form": true},
+          "residual": {"method": "sgd", "max_iter": 50, "lr": 0.01},
           "rank": 10,
           "estimate_variance": false,
           "ips_weighted": true

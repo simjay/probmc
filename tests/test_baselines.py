@@ -9,7 +9,7 @@ import pytest
 
 from probmc.benchmarks.baselines import Baseline, get_baseline_class, list_baselines
 from probmc.benchmarks.datasets import generate_synthetic_data
-from probmc.benchmarks.experiments import AccuracyExperiment
+from probmc.benchmarks.experiments import Experiment
 
 
 @pytest.fixture
@@ -27,7 +27,7 @@ def test_baseline(method, test_data):
     X, M = test_data
     config = {"method": method, "dataset": (X, M)}
 
-    exp = AccuracyExperiment.from_config(config, random_state=42)
+    exp = Experiment.from_config(config, random_state=42)
     result = exp.run(use_test_split=False)
 
     assert result is not None
@@ -94,17 +94,17 @@ def test_bpmf_uq(test_data):
 
 
 # ---------------------------------------------------------------------------
-# UQExperiment integration tests
+# Experiment UQ integration tests
 # ---------------------------------------------------------------------------
 
 
 def test_uq_experiment_baseline_pmf(test_data):
-    """UQExperiment baseline path: PMF produces valid UQ metrics."""
-    from probmc.benchmarks.experiments import UQExperiment
+    """Experiment baseline path: PMF produces valid UQ metrics."""
+    from probmc.benchmarks.experiments import Experiment
 
     X, M = test_data
-    config = {"method": "pmf", "dataset": (X, M), "rank": 5, "max_iter": 20}
-    exp = UQExperiment.from_config(config, random_state=42)
+    config = {"method": "pmf", "dataset": (X, M), "rank": 5, "max_iter": 20, "estimate_variance": True}
+    exp = Experiment.from_config(config, random_state=42)
     result = exp.run(use_test_split=False)
 
     assert result is not None
@@ -118,13 +118,13 @@ def test_uq_experiment_baseline_pmf(test_data):
     assert "mean_variance" in result.metrics
     assert result.metrics["mean_variance"] > 0
     # Metadata should indicate baseline
-    assert result.metadata["category"] == "baseline_uq"
+    assert result.metadata["category"] == "baseline"
     assert result.metadata["method"] == "pmf"
 
 
 def test_uq_experiment_probmc(test_data):
-    """UQExperiment ProbMC path: ProbMC produces valid UQ metrics."""
-    from probmc.benchmarks.experiments import UQExperiment
+    """Experiment ProbMC path: ProbMC produces valid UQ metrics."""
+    from probmc.benchmarks.experiments import Experiment
 
     X, M = test_data
     config = {
@@ -132,8 +132,9 @@ def test_uq_experiment_probmc(test_data):
         "structure": {"method": "linear"},
         "residual": {"method": "iterative_svd", "max_iter": 5},
         "rank": 5,
+        "estimate_variance": True,
     }
-    exp = UQExperiment.from_config(config, random_state=42)
+    exp = Experiment.from_config(config, random_state=42)
     result = exp.run(use_test_split=False)
 
     assert result is not None

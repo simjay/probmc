@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 from tqdm import tqdm
 
-from probmc.benchmarks.experiments import AccuracyExperiment, ExperimentResult
+from probmc.benchmarks.experiments import Experiment, ExperimentResult
 
 # Metadata keys used for grouping in comparison DataFrame (must match Experiment metadata extract)
 _METADATA_GROUP_COLS = [
@@ -126,14 +126,14 @@ class Benchmark:
         # Run all experiments
         all_results: List[ExperimentResult] = []
         for exp_config in self.experiments:
-            exp0 = AccuracyExperiment.from_config(exp_config, random_state=self.random_state)
+            exp0 = Experiment.from_config(exp_config, random_state=self.random_state)
             display_name = exp0.name
             with tqdm(
                 total=self.n_repeats, desc=display_name, unit="repeat"
             ) as pbar:
                 for repeat_idx in range(self.n_repeats):
                     exp_random_state = self.random_state + repeat_idx
-                    exp = AccuracyExperiment.from_config(
+                    exp = Experiment.from_config(
                         exp_config, random_state=exp_random_state
                     )
                     result = exp.run()
