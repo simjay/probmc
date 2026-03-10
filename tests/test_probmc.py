@@ -13,6 +13,7 @@ from probmc.core.metrics import (
 from probmc.core.model import ProbabilisticMatrixCompletion
 from probmc.core.residual import SGDResidualLearner
 from probmc.core.structure import LinearStructureLearner
+from probmc.core.uncertainty import ConformalCalibrator
 
 
 def apply_mask(X: np.ndarray, M: np.ndarray) -> np.ndarray:
@@ -334,7 +335,7 @@ class TestModelPersistence:
             model.get_variance(), loaded.get_variance()
         )
         np.testing.assert_allclose(
-            model.conformal_scores, loaded.conformal_scores
+            model.calibrator.scores, loaded.calibrator.scores
         )
 
 
@@ -356,10 +357,12 @@ class TestConformalCalibration:
         )
         model.fit(X_masked, M, estimate_variance=True)
 
-        assert model.conformal_scores is not None
-        assert len(model.conformal_scores) > 0
-        assert np.all(model.conformal_scores >= 0)
-        finite_scores = model.conformal_scores[np.isfinite(model.conformal_scores)]
+        assert isinstance(model.calibrator, ConformalCalibrator)
+        scores = model.calibrator.scores
+        assert scores is not None
+        assert len(scores) > 0
+        assert np.all(scores >= 0)
+        finite_scores = scores[np.isfinite(scores)]
         assert len(finite_scores) > 0
 
     def test_variance_estimation_produces_valid_output(self, synthetic_data_small, random_state):
@@ -383,7 +386,7 @@ class TestConformalCalibration:
         assert (upper >= lower).all()
 
     def test_holdout_calibration_method(self, synthetic_data_small, random_state):
-        """Holdout mode should set calibration_method='holdout'."""
+        """Holdout mode should produce a ConformalCalibrator with method='holdout'."""
         X_true, M = synthetic_data_small
         X_masked = apply_mask(X_true, M)
 
@@ -392,7 +395,8 @@ class TestConformalCalibration:
         )
         model.fit(X_masked, M, estimate_variance=True, cv=False)
 
-        assert model.calibration_method == "holdout"
+        assert isinstance(model.calibrator, ConformalCalibrator)
+        assert model.calibrator.method == "holdout"
 
     def test_cv_mode(self, synthetic_data_small, random_state):
         """CV+ mode should produce conformal scores covering all observed entries."""
@@ -404,10 +408,11 @@ class TestConformalCalibration:
         )
         model.fit(X_masked, M, estimate_variance=True, cv=True)
 
-        assert model.calibration_method == "cv+"
-        assert model.conformal_scores is not None
+        assert isinstance(model.calibrator, ConformalCalibrator)
+        assert model.calibrator.method == "cv+"
+        assert model.calibrator.scores is not None
         n_observed = int(M.sum())
-        assert len(model.conformal_scores) == n_observed
+        assert len(model.calibrator.scores) == n_observed
         assert model.is_fitted
         assert model.has_variance
 

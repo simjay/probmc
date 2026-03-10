@@ -55,7 +55,7 @@ class UQExperiment(BaseExperiment):
                 "residual": config["residual"],
             }
             for key in ("rank", "normalize", "cv",
-                        "ips_weighted", "propensity_clip"):
+                        "ips_weighted", "propensity_clip", "calibration"):
                 if key in config:
                     self.settings[key] = config[key]
             self.settings["estimate_variance"] = True
@@ -64,8 +64,12 @@ class UQExperiment(BaseExperiment):
             base = f"{self.structure_method}+{self.residual_method}(r={rank})"
             if self.settings.get("ips_weighted"):
                 base += "/ips"
-            cv_mode = self.settings.get("cv", False)
-            base += "/cv+" if cv_mode else "/holdout"
+            cal = self.settings.get("calibration", "conformal")
+            if cal == "gaussian":
+                base += "/gaussian"
+            else:
+                cv_mode = self.settings.get("cv", False)
+                base += "/cv+" if cv_mode else "/holdout"
             self.name = config.get("name") or base
 
         self.X, self.M = dataset
@@ -95,7 +99,9 @@ class UQExperiment(BaseExperiment):
             model = self._build_probmc_model(self.settings, self.random_state)
             cv = self.settings.get("cv", False)
             model.fit(self.X, train_mask, estimate_variance=True, cv=cv)
-            self._conformal_scores = model.conformal_scores
+            self._conformal_scores = (
+                model.calibrator.scores if model.calibrator is not None else None
+            )
             return model
 
     def _predict(

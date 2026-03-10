@@ -22,6 +22,13 @@ from probmc.core.propensity import (
     estimate_propensities,
 )
 from probmc.core.split import split_k_folds, split_train_test
+from probmc.core.uncertainty import (
+    Calibrator,
+    ConformalCalibrator,
+    GaussianCalibrator,
+    compute_conformal_scores,
+    weighted_quantile,
+)
 from probmc.core.metrics import (
     bootstrap_ci,
     compute_all_metrics,
@@ -61,4 +68,9 @@ __all__ = [
     "compute_calibration_error",
     "compute_coverage",
     "compute_selective_risk",
+    "Calibrator",
+    "ConformalCalibrator",
+    "GaussianCalibrator",
+    "compute_conformal_scores",
+    "weighted_quantile",
 ]

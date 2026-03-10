@@ -27,6 +27,7 @@ from probmc.core.structure import (
     StructureLearner,
 )
 from probmc.core.model import ProbabilisticMatrixCompletion
+from probmc.core.uncertainty import weighted_quantile
 
 
 # ---------------------------------------------------------------------------
@@ -338,7 +339,7 @@ class TestWeightedQuantile:
         rng = np.random.RandomState(42)
         values = rng.randn(1000)
         weights = np.ones(1000)
-        q = ProbabilisticMatrixCompletion._weighted_quantile(values, weights, 0.95)
+        q = weighted_quantile(values, weights, 0.95)
         expected = np.percentile(values, 95)
         assert q == pytest.approx(expected, abs=0.1)
 
@@ -346,7 +347,7 @@ class TestWeightedQuantile:
         """Concentrating weight on one value should pull quantile there."""
         values = np.array([0.0, 1.0, 2.0, 3.0, 4.0])
         weights = np.array([0.001, 0.001, 0.001, 0.001, 100.0])
-        q = ProbabilisticMatrixCompletion._weighted_quantile(values, weights, 0.5)
+        q = weighted_quantile(values, weights, 0.5)
         assert q == pytest.approx(4.0)
 
     def test_quantile_monotonicity(self):
@@ -354,8 +355,8 @@ class TestWeightedQuantile:
         rng = np.random.RandomState(42)
         values = rng.randn(200)
         weights = rng.rand(200) + 0.1
-        q90 = ProbabilisticMatrixCompletion._weighted_quantile(values, weights, 0.90)
-        q95 = ProbabilisticMatrixCompletion._weighted_quantile(values, weights, 0.95)
+        q90 = weighted_quantile(values, weights, 0.90)
+        q95 = weighted_quantile(values, weights, 0.95)
         assert q95 >= q90
 
 
@@ -366,7 +367,7 @@ class TestWeightedQuantile:
 class TestAutoWeightedConformal:
 
     def test_ips_weighted_produces_conformal_weights(self, mnar_data):
-        """Model with ips_weighted should auto-populate conformal_weights."""
+        """Model with ips_weighted should auto-populate calibrator weights."""
         X, M, _ = mnar_data
         model = ProbabilisticMatrixCompletion(
             structure_method="linear",
@@ -376,11 +377,12 @@ class TestAutoWeightedConformal:
             random_state=42,
         )
         model.fit(X, M, estimate_variance=True)
-        assert model.conformal_weights is not None
-        assert len(model.conformal_weights) == len(model.conformal_scores)
+        assert model.calibrator is not None
+        assert model.calibrator.weights is not None
+        assert len(model.calibrator.weights) == len(model.calibrator.scores)
 
     def test_ips_weighted_cv_produces_conformal_weights(self, mnar_data):
-        """CV+ with ips_weighted should also produce conformal_weights."""
+        """CV+ with ips_weighted should also produce calibrator weights."""
         X, M, _ = mnar_data
         model = ProbabilisticMatrixCompletion(
             structure_method="linear",
@@ -390,7 +392,8 @@ class TestAutoWeightedConformal:
             random_state=42,
         )
         model.fit(X, M, estimate_variance=True, cv=True)
-        assert model.conformal_weights is not None
+        assert model.calibrator is not None
+        assert model.calibrator.weights is not None
         lower, upper = model.get_confidence_interval(0.95)
         assert np.all(upper >= lower)
 
@@ -414,7 +417,7 @@ class TestAutoWeightedConformal:
 class TestNoWeightsForNonIPS:
 
     def test_linear_no_conformal_weights(self, mnar_data):
-        """Model with plain linear should have conformal_weights=None."""
+        """Model with plain linear should have calibrator.weights=None."""
         X, M, _ = mnar_data
         model = ProbabilisticMatrixCompletion(
             structure_method="linear",
@@ -423,7 +426,8 @@ class TestNoWeightsForNonIPS:
             random_state=42,
         )
         model.fit(X, M, estimate_variance=True)
-        assert model.conformal_weights is None
+        assert model.calibrator is not None
+        assert model.calibrator.weights is None
 
 
 # ---------------------------------------------------------------------------

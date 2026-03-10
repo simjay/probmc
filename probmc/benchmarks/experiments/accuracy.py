@@ -100,7 +100,7 @@ class AccuracyExperiment(BaseExperiment):
                 "residual": config["residual"],
             }
             for key in ("rank", "normalize", "estimate_variance", "cv",
-                        "ips_weighted", "propensity_clip"):
+                        "ips_weighted", "propensity_clip", "calibration"):
                 if key in config:
                     self.settings[key] = config[key]
 
@@ -146,7 +146,11 @@ class AccuracyExperiment(BaseExperiment):
             estimate_variance = self.settings.get("estimate_variance", False)
             cv = self.settings.get("cv", False)
             model.fit(self.X, train_mask, estimate_variance=estimate_variance, cv=cv)
-            self._conformal_scores = model.conformal_scores if estimate_variance else None
+            self._conformal_scores = (
+                model.calibrator.scores
+                if estimate_variance and model.calibrator is not None
+                else None
+            )
             return model
 
     def _predict(

@@ -197,6 +197,7 @@ class BaseExperiment(ABC):
             random_state=random_state,
             ips_weighted=settings.get("ips_weighted", False),
             propensity_clip=settings.get("propensity_clip", 0.01),
+            calibration=settings.get("calibration", "conformal"),
         )
 
     def _create_baseline(self, method: str, **kwargs: Any) -> Any:
