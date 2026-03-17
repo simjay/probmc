@@ -313,6 +313,57 @@
       "split_type": "cold_item",
       "cold_ratio": 0.2,
       "min_train_obs": 5
+    },
+    "uq_rank_sensitivity_movielens": {
+      "suite": "missingness",
+      "dataset": {"type": "movielens", "name": "1m"},
+      "baseline_methods": [],
+      "estimate_variance": true,
+      "missingness_type": "mcar",
+      "probmc": [
+        {
+          "structure": {"method": "linear", "closed_form": true},
+          "residual": {"method": "iterative_svd", "max_iter": 50},
+          "rank": 2,
+          "estimate_variance": true,
+          "cv": false
+        },
+        {
+          "structure": {"method": "linear", "closed_form": true},
+          "residual": {"method": "iterative_svd", "max_iter": 50},
+          "rank": 5,
+          "estimate_variance": true,
+          "cv": false
+        },
+        {
+          "structure": {"method": "linear", "closed_form": true},
+          "residual": {"method": "iterative_svd", "max_iter": 50},
+          "rank": 10,
+          "estimate_variance": true,
+          "cv": false
+        },
+        {
+          "structure": {"method": "linear", "closed_form": true},
+          "residual": {"method": "iterative_svd", "max_iter": 50},
+          "rank": 15,
+          "estimate_variance": true,
+          "cv": false
+        },
+        {
+          "structure": {"method": "linear", "closed_form": true},
+          "residual": {"method": "iterative_svd", "max_iter": 50},
+          "rank": 20,
+          "estimate_variance": true,
+          "cv": false
+        },
+        {
+          "structure": {"method": "linear", "closed_form": true},
+          "residual": {"method": "iterative_svd", "max_iter": 50},
+          "rank": 30,
+          "estimate_variance": true,
+          "cv": false
+        }
+      ]
     }
   }
 }
