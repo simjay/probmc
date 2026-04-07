@@ -228,12 +228,33 @@ class Experiment:
 
     def _fit_model(self, train_mask: np.ndarray) -> Any:
         self._conformal_scores = None
+        self._baseline_train_mask = None
         if self.is_baseline:
             params = {k: v for k, v in self.settings.items()
-                     if k not in ["estimate_variance", "normalize"]}
+                     if k not in ["estimate_variance", "normalize", "calibration"]}
             params["random_state"] = self.random_state
             model = self._create_baseline(self.method, **params)
-            model.fit(self.X, train_mask)
+
+            estimate_variance = self.settings.get("estimate_variance", False)
+            calibration = self.settings.get("calibration", "native")
+
+            if estimate_variance and calibration == "conformal":
+                M_train_bl, M_val_bl = split_train_test(
+                    train_mask, test_ratio=0.2, random_state=self.random_state
+                )
+                self._baseline_train_mask = M_train_bl
+                model.fit(self.X, M_train_bl)
+
+                X_pred_val = model.predict(self.X, M_train_bl, eval_mask=M_val_bl)
+                X_var_val = model.get_variance(M_train_bl)
+
+                observed_val = M_val_bl == 1
+                errors = np.abs(self.X[observed_val] - X_pred_val[observed_val])
+                std = np.sqrt(np.maximum(X_var_val[observed_val], 1e-8))
+                self._conformal_scores = errors / std
+            else:
+                model.fit(self.X, train_mask)
+
             return model
         else:
             model = self._build_probmc_model(self.settings, self.random_state)
@@ -255,7 +276,12 @@ class Experiment:
         has_test_set: bool,
     ) -> Tuple[np.ndarray, Optional[np.ndarray]]:
         if self.is_baseline:
-            predict_mask = train_mask if has_test_set else self.M
+            effective_mask = (
+                self._baseline_train_mask
+                if self._baseline_train_mask is not None
+                else train_mask
+            )
+            predict_mask = effective_mask if has_test_set else self.M
             X_pred = model.predict(self.X, predict_mask, eval_mask=eval_mask)
             X_var = model.get_variance(self.M) if hasattr(model, "get_variance") and self.settings.get("estimate_variance") else None
         else:

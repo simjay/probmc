@@ -323,42 +323,42 @@
       "probmc": [
         {
           "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "iterative_svd", "max_iter": 50},
+          "residual": {"method": "sgd", "max_iter": 50, "lr": 0.01},
           "rank": 2,
           "estimate_variance": true,
           "cv": false
         },
         {
           "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "iterative_svd", "max_iter": 50},
+          "residual": {"method": "sgd", "max_iter": 50, "lr": 0.01},
           "rank": 5,
           "estimate_variance": true,
           "cv": false
         },
         {
           "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "iterative_svd", "max_iter": 50},
+          "residual": {"method": "sgd", "max_iter": 50, "lr": 0.01},
           "rank": 10,
           "estimate_variance": true,
           "cv": false
         },
         {
           "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "iterative_svd", "max_iter": 50},
+          "residual": {"method": "sgd", "max_iter": 50, "lr": 0.01},
           "rank": 15,
           "estimate_variance": true,
           "cv": false
         },
         {
           "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "iterative_svd", "max_iter": 50},
+          "residual": {"method": "sgd", "max_iter": 50, "lr": 0.01},
           "rank": 20,
           "estimate_variance": true,
           "cv": false
         },
         {
           "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "iterative_svd", "max_iter": 50},
+          "residual": {"method": "sgd", "max_iter": 50, "lr": 0.01},
           "rank": 30,
           "estimate_variance": true,
           "cv": false
