@@ -1,14 +1,16 @@
 """
 Three-layer smoke test: separating prediction, variance, and calibration.
 
-All three methods (PMC, PMF, BPMF) are evaluated on identical data splits
-through three independent layers:
+All three methods (PMC, PMF, BPMF) are evaluated on identical data splits:
 
-  Layer 1 — Prediction:  Train on full train_mask, evaluate RMSE/MAE on eval_mask.
-  Layer 2 — Raw variance: Train on M_train (80% of train_mask), evaluate raw
-            CalErr and Coverage on eval_mask using Gaussian z-scores (no conformal).
-  Layer 3 — Calibration:  Compute conformal scores on M_val (20% of train_mask),
-            evaluate calibrated CalErr and Coverage on eval_mask.
+  Layer 1   — Prediction:          RMSE, MAE, Time
+  Layer 2   — Variance estimation:  MeanVar, StdVar, Time
+  Layer 3-1 — Gaussian calibration: CalErr, Cov@95, Time
+  Layer 3-2 — Conformal calibration: CalErr, Cov@95, Time
+
+Layer 2 produces the raw variance signal (no CalErr/Cov — you need a
+calibration method to turn variance into intervals).  Layers 3-1 and 3-2
+each apply a different calibration method to that same variance signal.
 
 Usage:
     conda activate probmc
@@ -62,6 +64,12 @@ def _conformal_scores(X_true, X_pred, X_var, mask):
     return errors / std
 
 
+def _variance_stats(X_var, mask):
+    """Compute variance statistics on mask entries."""
+    obs_var = X_var[mask == 1]
+    return float(np.mean(obs_var)), float(np.std(obs_var))
+
+
 # ---------------------------------------------------------------------------
 # PMC
 # ---------------------------------------------------------------------------
@@ -81,15 +89,13 @@ def run_pmc(X, train_mask, eval_mask, M_train, M_val):
     )
     pmc1.fit(X, train_mask, estimate_variance=False)
     X_pred1 = pmc1.predict()
-    t_pred = time.time() - t0
-
     result["layer1"] = {
         "rmse": compute_rmse(X, X_pred1, eval_mask),
         "mae": compute_mae(X, X_pred1, eval_mask),
-        "time": t_pred,
+        "time": time.time() - t0,
     }
 
-    # Layer 2+3: train on M_train with Gaussian calibration (raw variance, no conformal)
+    # Layer 2: variance estimation (train on M_train, includes E[X^2] pipeline)
     t0 = time.time()
     pmc2 = ProbabilisticMatrixCompletion(
         structure_method="linear",
@@ -104,20 +110,31 @@ def run_pmc(X, train_mask, eval_mask, M_train, M_val):
     X_var2 = pmc2.get_variance()
     t_var = time.time() - t0
 
-    result["layer2"] = {
-        "cal_err": compute_calibration_error(X, X_pred2, X_var2, eval_mask),
-        "cov95": compute_coverage(X, X_pred2, X_var2, 0.95, eval_mask),
-        "time": t_var,
-    }
+    mean_var, std_var = _variance_stats(X_var2, eval_mask)
+    result["layer2"] = {"mean_var": mean_var, "std_var": std_var, "time": t_var}
 
-    # Layer 3: conformal calibration
+    # Layer 3-1: Gaussian calibration (z = 1.96 for 95%)
+    t0 = time.time()
+    cal_err_g = compute_calibration_error(X, X_pred2, X_var2, eval_mask)
+    cov95_g = compute_coverage(X, X_pred2, X_var2, 0.95, eval_mask)
+    t_gauss = time.time() - t0
+
+    result["layer3_1"] = {"cal_err": cal_err_g, "cov95": cov95_g, "time": t_gauss}
+
+    # Layer 3-2: Conformal calibration (data-driven quantile from M_val)
     t0 = time.time()
     scores = _conformal_scores(X, X_pred2, X_var2, M_val)
+    cal_err_c = compute_calibration_error(
+        X, X_pred2, X_var2, eval_mask, conformal_scores=scores
+    )
+    cov95_c = compute_coverage(
+        X, X_pred2, X_var2, 0.95, eval_mask, conformal_scores=scores
+    )
     t_conf = time.time() - t0
 
-    result["layer3"] = {
-        "cal_err": compute_calibration_error(X, X_pred2, X_var2, eval_mask, conformal_scores=scores),
-        "cov95": compute_coverage(X, X_pred2, X_var2, 0.95, eval_mask, conformal_scores=scores),
+    result["layer3_2"] = {
+        "cal_err": cal_err_c,
+        "cov95": cov95_c,
         "time": t_conf,
         "n_scores": len(scores),
         "scores_finite": bool(np.all(np.isfinite(scores))),
@@ -138,15 +155,13 @@ def run_baseline(cls, kwargs, X, train_mask, eval_mask, M_train, M_val):
     m1 = cls(**kwargs, random_state=SEED)
     m1.fit(X, train_mask)
     X_pred1 = m1.predict(X, train_mask)
-    t_pred = time.time() - t0
-
     result["layer1"] = {
         "rmse": compute_rmse(X, X_pred1, eval_mask),
         "mae": compute_mae(X, X_pred1, eval_mask),
-        "time": t_pred,
+        "time": time.time() - t0,
     }
 
-    # Layer 2+3: train on M_train, get native variance
+    # Layer 2: variance estimation (train on M_train)
     t0 = time.time()
     m2 = cls(**kwargs, random_state=SEED)
     m2.fit(X, M_train)
@@ -154,20 +169,31 @@ def run_baseline(cls, kwargs, X, train_mask, eval_mask, M_train, M_val):
     X_var2 = m2.get_variance(M_train)
     t_var = time.time() - t0
 
-    result["layer2"] = {
-        "cal_err": compute_calibration_error(X, X_pred2, X_var2, eval_mask),
-        "cov95": compute_coverage(X, X_pred2, X_var2, 0.95, eval_mask),
-        "time": t_var,
-    }
+    mean_var, std_var = _variance_stats(X_var2, eval_mask)
+    result["layer2"] = {"mean_var": mean_var, "std_var": std_var, "time": t_var}
 
-    # Layer 3: conformal calibration
+    # Layer 3-1: Gaussian calibration
+    t0 = time.time()
+    cal_err_g = compute_calibration_error(X, X_pred2, X_var2, eval_mask)
+    cov95_g = compute_coverage(X, X_pred2, X_var2, 0.95, eval_mask)
+    t_gauss = time.time() - t0
+
+    result["layer3_1"] = {"cal_err": cal_err_g, "cov95": cov95_g, "time": t_gauss}
+
+    # Layer 3-2: Conformal calibration
     t0 = time.time()
     scores = _conformal_scores(X, X_pred2, X_var2, M_val)
+    cal_err_c = compute_calibration_error(
+        X, X_pred2, X_var2, eval_mask, conformal_scores=scores
+    )
+    cov95_c = compute_coverage(
+        X, X_pred2, X_var2, 0.95, eval_mask, conformal_scores=scores
+    )
     t_conf = time.time() - t0
 
-    result["layer3"] = {
-        "cal_err": compute_calibration_error(X, X_pred2, X_var2, eval_mask, conformal_scores=scores),
-        "cov95": compute_coverage(X, X_pred2, X_var2, 0.95, eval_mask, conformal_scores=scores),
+    result["layer3_2"] = {
+        "cal_err": cal_err_c,
+        "cov95": cov95_c,
         "time": t_conf,
         "n_scores": len(scores),
         "scores_finite": bool(np.all(np.isfinite(scores))),
@@ -180,27 +206,41 @@ def run_baseline(cls, kwargs, X, train_mask, eval_mask, M_train, M_val):
 # Output
 # ---------------------------------------------------------------------------
 
+W = 130  # table width
+
+
 def print_results(all_results):
     print()
-    print("=" * 100)
+    print("=" * W)
     print("THREE-LAYER COMPARISON")
-    print("=" * 100)
+    print("=" * W)
 
-    # Header
-    print(f"{'':>8} | {'Layer 1: Prediction':^24} | {'Layer 2: Raw Variance':^28} | {'Layer 3: Calibrated':^28} |")
-    print(f"{'Method':>8} | {'RMSE':>7} {'MAE':>7} {'Time':>7} | {'CalErr':>8} {'Cov95':>7} {'Time':>9} | {'CalErr':>8} {'Cov95':>7} {'Time':>9} |")
-    print("-" * 100)
+    print(
+        f"{'':>8} | {'L1: Prediction':^22} | {'L2: Variance':^22} "
+        f"| {'L3-1: Gaussian':^22} | {'L3-2: Conformal':^22} |"
+    )
+    print(
+        f"{'Method':>8} | {'RMSE':>7} {'MAE':>7} {'Time':>6} "
+        f"| {'MeanVar':>8} {'StdVar':>8} {'Time':>5} "
+        f"| {'CalErr':>8} {'Cov95':>7} {'Time':>5} "
+        f"| {'CalErr':>8} {'Cov95':>7} {'Time':>5} |"
+    )
+    print("-" * W)
 
     for name, r in all_results.items():
-        l1, l2, l3 = r["layer1"], r["layer2"], r["layer3"]
+        l1 = r["layer1"]
+        l2 = r["layer2"]
+        g = r["layer3_1"]
+        c = r["layer3_2"]
         print(
             f"{name:>8} | "
-            f"{l1['rmse']:7.4f} {l1['mae']:7.4f} {l1['time']:6.1f}s | "
-            f"{l2['cal_err']:8.4f} {l2['cov95']:7.4f} {l2['time']:8.1f}s | "
-            f"{l3['cal_err']:8.4f} {l3['cov95']:7.4f} {l3['time']:8.4f}s |"
+            f"{l1['rmse']:7.4f} {l1['mae']:7.4f} {l1['time']:5.1f}s "
+            f"| {l2['mean_var']:8.4f} {l2['std_var']:8.4f} {l2['time']:4.1f}s "
+            f"| {g['cal_err']:8.4f} {g['cov95']:7.4f} {g['time']:4.2f}s "
+            f"| {c['cal_err']:8.4f} {c['cov95']:7.4f} {c['time']:4.2f}s |"
         )
 
-    print("=" * 100)
+    print("=" * W)
 
 
 def run_sanity_checks(all_results):
@@ -220,40 +260,40 @@ def run_sanity_checks(all_results):
     # Layer 1: reasonable RMSE
     for name, r in all_results.items():
         rmse = r["layer1"]["rmse"]
-        check(rmse < 1.5, f"{name} Layer 1 RMSE ({rmse:.4f}) < 1.5")
+        check(rmse < 1.5, f"{name} L1 RMSE ({rmse:.4f}) < 1.5")
 
-    # Layer 2: PMF raw CalErr should be worse than PMC/BPMF (homoscedastic vs heteroscedastic)
-    pmf_raw = all_results["PMF"]["layer2"]["cal_err"]
+    # Layer 2: PMF variance is homoscedastic (std ≈ 0)
+    pmf_std = all_results["PMF"]["layer2"]["std_var"]
+    check(pmf_std < 1e-6, f"PMF L2 std_var ({pmf_std:.2e}) ≈ 0 (homoscedastic)")
+
+    # Layer 2: PMC and BPMF variance is heteroscedastic (std > 0)
     for name in ["PMC", "BPMF"]:
-        other_raw = all_results[name]["layer2"]["cal_err"]
-        check(pmf_raw > other_raw,
-              f"PMF raw CalErr ({pmf_raw:.4f}) > {name} raw CalErr ({other_raw:.4f})")
+        std = all_results[name]["layer2"]["std_var"]
+        check(std > 0.01, f"{name} L2 std_var ({std:.4f}) > 0 (heteroscedastic)")
 
-    # Layer 3: conformal improves calibration for every method
+    # Layer 3-2 conformal should improve over Layer 3-1 Gaussian for every method
     for name, r in all_results.items():
-        raw_ce = r["layer2"]["cal_err"]
-        cal_ce = r["layer3"]["cal_err"]
-        check(cal_ce < raw_ce,
-              f"{name} conformal CalErr ({cal_ce:.4f}) < raw CalErr ({raw_ce:.4f})")
+        g_ce = r["layer3_1"]["cal_err"]
+        c_ce = r["layer3_2"]["cal_err"]
+        check(
+            c_ce < g_ce,
+            f"{name} conformal CalErr ({c_ce:.4f}) < Gaussian CalErr ({g_ce:.4f})",
+        )
 
-    # Layer 3: coverage close to 0.95
+    # Layer 3-2: coverage close to 0.95
     for name, r in all_results.items():
-        cov = r["layer3"]["cov95"]
-        check(abs(cov - 0.95) < 0.05,
-              f"{name} calibrated Cov95 ({cov:.4f}) within 0.05 of 0.95")
+        cov = r["layer3_2"]["cov95"]
+        check(
+            abs(cov - 0.95) < 0.05,
+            f"{name} conformal Cov95 ({cov:.4f}) within 0.05 of 0.95",
+        )
 
-    # Layer 3: conformal scores valid
+    # Layer 3-2: conformal scores valid
     for name, r in all_results.items():
-        l3 = r["layer3"]
+        l3 = r["layer3_2"]
         check(l3["n_scores"] > 0, f"{name} n_scores={l3['n_scores']} > 0")
         check(l3["scores_finite"], f"{name} all scores finite")
         check(l3["scores_positive"], f"{name} all scores >= 0")
-
-    # PMF variance is homoscedastic
-    pmf_var = all_results["PMF"]
-    # (we don't store the raw variance array, so check via layer2 — PMF cov95
-    #  with Gaussian z-scores should be constant across entries, manifesting
-    #  as coverage very different from 0.95 due to mismatch)
 
     print()
     if ok:
