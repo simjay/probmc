@@ -8,43 +8,13 @@
       "structure": {"method": "linear", "closed_form": true},
       "residual": {"method": "iterative_svd", "max_iter": 50},
       "rank": 10,
-      "estimate_variance": true,
-      "cv": false
+      "estimate_variance": true
     },
     {
       "structure": {"method": "linear", "closed_form": true},
-      "residual": {"method": "iterative_svd", "max_iter": 50},
+      "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01, "lambda_reg": 0.05, "biased": true},
       "rank": 10,
-      "estimate_variance": true,
-      "cv": true
-    },
-    {
-      "structure": {"method": "linear", "closed_form": true},
-      "residual": {"method": "iterative_svd", "max_iter": 50},
-      "rank": 10,
-      "estimate_variance": true,
-      "calibration": "gaussian"
-    },
-    {
-      "structure": {"method": "linear", "closed_form": true},
-      "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
-      "rank": 10,
-      "estimate_variance": true,
-      "cv": false
-    },
-    {
-      "structure": {"method": "linear", "closed_form": true},
-      "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
-      "rank": 10,
-      "estimate_variance": true,
-      "cv": true
-    },
-    {
-      "structure": {"method": "linear", "closed_form": true},
-      "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
-      "rank": 10,
-      "estimate_variance": true,
-      "calibration": "gaussian"
+      "estimate_variance": true
     }
   ],
   "benchmarks": {
@@ -66,90 +36,26 @@
           "structure": {"method": "linear", "closed_form": true},
           "residual": {"method": "iterative_svd", "max_iter": 50},
           "rank": 10,
-          "estimate_variance": true,
-          "cv": false
+          "estimate_variance": true
         },
         {
           "structure": {"method": "linear", "closed_form": true},
           "residual": {"method": "iterative_svd", "max_iter": 50},
           "rank": 10,
           "estimate_variance": true,
-          "cv": true
-        },
-        {
-          "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "iterative_svd", "max_iter": 50},
-          "rank": 10,
-          "estimate_variance": true,
-          "calibration": "gaussian"
-        },
-        {
-          "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "iterative_svd", "max_iter": 50},
-          "rank": 10,
-          "estimate_variance": true,
-          "cv": false,
           "ips_weighted": true
         },
         {
           "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "iterative_svd", "max_iter": 50},
+          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01, "lambda_reg": 0.05, "biased": true},
           "rank": 10,
-          "estimate_variance": true,
-          "cv": true,
-          "ips_weighted": true
+          "estimate_variance": true
         },
         {
           "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "iterative_svd", "max_iter": 50},
+          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01, "lambda_reg": 0.05, "biased": true},
           "rank": 10,
           "estimate_variance": true,
-          "calibration": "gaussian",
-          "ips_weighted": true
-        },
-        {
-          "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
-          "rank": 10,
-          "estimate_variance": true,
-          "cv": false
-        },
-        {
-          "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
-          "rank": 10,
-          "estimate_variance": true,
-          "cv": true
-        },
-        {
-          "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
-          "rank": 10,
-          "estimate_variance": true,
-          "calibration": "gaussian"
-        },
-        {
-          "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
-          "rank": 10,
-          "estimate_variance": true,
-          "cv": false,
-          "ips_weighted": true
-        },
-        {
-          "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
-          "rank": 10,
-          "estimate_variance": true,
-          "cv": true,
-          "ips_weighted": true
-        },
-        {
-          "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
-          "rank": 10,
-          "estimate_variance": true,
-          "calibration": "gaussian",
           "ips_weighted": true
         }
       ]
@@ -165,90 +71,26 @@
           "structure": {"method": "linear", "closed_form": true},
           "residual": {"method": "iterative_svd", "max_iter": 50},
           "rank": 10,
-          "estimate_variance": true,
-          "cv": false
+          "estimate_variance": true
         },
         {
           "structure": {"method": "linear", "closed_form": true},
           "residual": {"method": "iterative_svd", "max_iter": 50},
           "rank": 10,
           "estimate_variance": true,
-          "cv": true
-        },
-        {
-          "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "iterative_svd", "max_iter": 50},
-          "rank": 10,
-          "estimate_variance": true,
-          "calibration": "gaussian"
-        },
-        {
-          "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "iterative_svd", "max_iter": 50},
-          "rank": 10,
-          "estimate_variance": true,
-          "cv": false,
           "ips_weighted": true
         },
         {
           "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "iterative_svd", "max_iter": 50},
+          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01, "lambda_reg": 0.05, "biased": true},
           "rank": 10,
-          "estimate_variance": true,
-          "cv": true,
-          "ips_weighted": true
+          "estimate_variance": true
         },
         {
           "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "iterative_svd", "max_iter": 50},
+          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01, "lambda_reg": 0.05, "biased": true},
           "rank": 10,
           "estimate_variance": true,
-          "calibration": "gaussian",
-          "ips_weighted": true
-        },
-        {
-          "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
-          "rank": 10,
-          "estimate_variance": true,
-          "cv": false
-        },
-        {
-          "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
-          "rank": 10,
-          "estimate_variance": true,
-          "cv": true
-        },
-        {
-          "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
-          "rank": 10,
-          "estimate_variance": true,
-          "calibration": "gaussian"
-        },
-        {
-          "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
-          "rank": 10,
-          "estimate_variance": true,
-          "cv": false,
-          "ips_weighted": true
-        },
-        {
-          "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
-          "rank": 10,
-          "estimate_variance": true,
-          "cv": true,
-          "ips_weighted": true
-        },
-        {
-          "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01},
-          "rank": 10,
-          "estimate_variance": true,
-          "calibration": "gaussian",
           "ips_weighted": true
         }
       ]
@@ -323,45 +165,39 @@
       "probmc": [
         {
           "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "sgd", "max_iter": 50, "lr": 0.01},
+          "residual": {"method": "sgd", "max_iter": 50, "lr": 0.01, "lambda_reg": 0.05, "biased": true},
           "rank": 2,
-          "estimate_variance": true,
-          "cv": false
+          "estimate_variance": true
         },
         {
           "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "sgd", "max_iter": 50, "lr": 0.01},
+          "residual": {"method": "sgd", "max_iter": 50, "lr": 0.01, "lambda_reg": 0.05, "biased": true},
           "rank": 5,
-          "estimate_variance": true,
-          "cv": false
+          "estimate_variance": true
         },
         {
           "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "sgd", "max_iter": 50, "lr": 0.01},
+          "residual": {"method": "sgd", "max_iter": 50, "lr": 0.01, "lambda_reg": 0.05, "biased": true},
           "rank": 10,
-          "estimate_variance": true,
-          "cv": false
+          "estimate_variance": true
         },
         {
           "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "sgd", "max_iter": 50, "lr": 0.01},
+          "residual": {"method": "sgd", "max_iter": 50, "lr": 0.01, "lambda_reg": 0.05, "biased": true},
           "rank": 15,
-          "estimate_variance": true,
-          "cv": false
+          "estimate_variance": true
         },
         {
           "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "sgd", "max_iter": 50, "lr": 0.01},
+          "residual": {"method": "sgd", "max_iter": 50, "lr": 0.01, "lambda_reg": 0.05, "biased": true},
           "rank": 20,
-          "estimate_variance": true,
-          "cv": false
+          "estimate_variance": true
         },
         {
           "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "sgd", "max_iter": 50, "lr": 0.01},
+          "residual": {"method": "sgd", "max_iter": 50, "lr": 0.01, "lambda_reg": 0.05, "biased": true},
           "rank": 30,
-          "estimate_variance": true,
-          "cv": false
+          "estimate_variance": true
         }
       ]
     }

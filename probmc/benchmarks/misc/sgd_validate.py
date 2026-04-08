@@ -12,11 +12,11 @@ Also runs the current default for comparison (regression check).
 Usage:
     conda activate probmc
     python paper/experiments/sgd_validate.py \\
-        --rank 10 --lambda_reg 0.02 --max_iter 100 --biased False \\
+        --rank 10 --lambda_reg 0.05 --max_iter 100 --biased True \\
         [--repeats 10] [--output sgd_validate_results.csv]
 
 If no --rank/--lambda_reg/etc. are given, uses the current default
-(rank=10, lambda_reg=0.02, max_iter=100, biased=False) as both candidate
+(rank=10, lambda_reg=0.05, max_iter=100, biased=True) as both candidate
 and baseline — useful for a dry run.
 """
 
@@ -36,7 +36,7 @@ from probmc.benchmarks.experiments.accuracy import Experiment
 from probmc.benchmarks.suites.cold_start.utils import create_cold_user_split
 from probmc.benchmarks.suites.robustness.corruptions import inject_corruption
 
-CURRENT_DEFAULT = {"rank": 10, "lambda_reg": 0.02, "max_iter": 100, "biased": False}
+CURRENT_DEFAULT = {"rank": 10, "lambda_reg": 0.05, "max_iter": 100, "biased": True}
 LR = 0.01
 
 

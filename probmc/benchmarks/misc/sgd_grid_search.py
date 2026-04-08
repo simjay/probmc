@@ -10,7 +10,7 @@ Grid (36 configs):
 Each config is run N_REPEATS times (default 10) with different random seeds.
 Results are saved to a CSV for analysis.
 
-Current default: rank=10, max_iter=100, lr=0.01, lambda_reg=0.02, biased=False.
+Current default: rank=10, max_iter=100, lr=0.01, lambda_reg=0.05, biased=True.
 
 Usage:
     conda activate probmc
@@ -40,7 +40,7 @@ GRID = {
 
 LR = 0.01
 
-CURRENT_DEFAULT = {"rank": 10, "lambda_reg": 0.02, "max_iter": 100, "biased": False}
+CURRENT_DEFAULT = {"rank": 10, "lambda_reg": 0.05, "max_iter": 100, "biased": True}
 
 
 def make_config(rank, lambda_reg, max_iter, biased, dataset):

@@ -22,7 +22,7 @@
     },
     {
       "structure": {"method": "linear", "closed_form": true},
-      "residual": {"method": "sgd", "max_iter": 50, "lr": 0.01},
+      "residual": {"method": "sgd", "max_iter": 50, "lr": 0.01, "lambda_reg": 0.05, "biased": true},
       "rank": 10,
       "estimate_variance": false
     }
@@ -56,7 +56,7 @@
         },
         {
           "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "sgd", "max_iter": 50, "lr": 0.01},
+          "residual": {"method": "sgd", "max_iter": 50, "lr": 0.01, "lambda_reg": 0.05, "biased": true},
           "rank": 10,
           "estimate_variance": false
         },
@@ -69,7 +69,7 @@
         },
         {
           "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "sgd", "max_iter": 50, "lr": 0.01},
+          "residual": {"method": "sgd", "max_iter": 50, "lr": 0.01, "lambda_reg": 0.05, "biased": true},
           "rank": 10,
           "estimate_variance": false,
           "ips_weighted": true
@@ -90,7 +90,7 @@
         },
         {
           "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "sgd", "max_iter": 50, "lr": 0.01},
+          "residual": {"method": "sgd", "max_iter": 50, "lr": 0.01, "lambda_reg": 0.05, "biased": true},
           "rank": 10,
           "estimate_variance": false
         },
@@ -103,7 +103,7 @@
         },
         {
           "structure": {"method": "linear", "closed_form": true},
-          "residual": {"method": "sgd", "max_iter": 50, "lr": 0.01},
+          "residual": {"method": "sgd", "max_iter": 50, "lr": 0.01, "lambda_reg": 0.05, "biased": true},
           "rank": 10,
           "estimate_variance": false,
           "ips_weighted": true

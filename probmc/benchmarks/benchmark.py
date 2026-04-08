@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 from tqdm import tqdm
 
-from probmc.benchmarks.experiments import Experiment, ExperimentResult
+from probmc.benchmarks.experiment import Experiment, ExperimentResult
 
 # Metadata keys used for grouping in comparison DataFrame (must match Experiment metadata extract)
 _METADATA_GROUP_COLS = [
@@ -43,19 +43,23 @@ class BenchmarkResult:
     statistics: Dict[str, Any]
     metadata: Dict[str, Any]
 
-    def get_best_method(self, metric: str = "rmse") -> str:
+    def get_best_method(self, metric: str = "layer1_rmse") -> str:
         """
         Get the best method based on a metric.
 
         Args:
-            metric: Metric to use for ranking (default: 'rmse')
+            metric: Metric to use for ranking (default: 'layer1_rmse').
+                Uses namespaced layer keys from the three-layer runner.
 
         Returns:
             Method name with best (lowest) metric
         """
         mean_col = f"{metric}_mean"
         if mean_col not in self.comparison.columns:
-            raise ValueError(f"Metric '{metric}' not found in comparison DataFrame")
+            raise ValueError(
+                f"Metric '{metric}' not found in comparison DataFrame. "
+                f"Available: {[c for c in self.comparison.columns if c.endswith('_mean')]}"
+            )
         best_idx = self.comparison[mean_col].idxmin()
         return self.comparison.loc[best_idx, "method"]
 
@@ -248,17 +252,14 @@ class Benchmark:
         """
         Compute summary statistics from benchmark results.
 
-        Args:
-            comparison_df: Comparison DataFrame
-            results: List of all experiment results
-
-        Returns:
-            Dictionary with statistics like best_method, best_rmse, etc.
+        Uses layer-namespaced metric keys from the three-layer runner:
+        layer1_rmse, layer1_mae for prediction; layer3_2_cal_err for
+        conformal calibration, etc.
         """
         stats = {}
 
-        # Find best method for common metrics
-        for metric in ["rmse", "mae"]:
+        # Layer 1: best prediction accuracy
+        for metric in ["layer1_rmse", "layer1_mae"]:
             mean_col = f"{metric}_mean"
             if mean_col in comparison_df.columns:
                 best_idx = comparison_df[mean_col].idxmin()
@@ -267,14 +268,22 @@ class Benchmark:
                 stats[f"best_{metric}"] = float(best_value)
                 stats[f"best_method_{metric}"] = best_method
 
-        # Compute improvement percentages if we have baseline
-        if "rmse_mean" in comparison_df.columns and "category" in comparison_df.columns:
+        # Layer 3-2: best conformal calibration error
+        cal_col = "layer3_2_cal_err_mean"
+        if cal_col in comparison_df.columns:
+            best_idx = comparison_df[cal_col].idxmin()
+            stats["best_layer3_2_cal_err"] = float(comparison_df.loc[best_idx, cal_col])
+            stats["best_method_layer3_2_cal_err"] = comparison_df.loc[best_idx, "method"]
+
+        # Compute PMC vs baseline improvement on Layer 1 RMSE
+        rmse_col = "layer1_rmse_mean"
+        if rmse_col in comparison_df.columns and "category" in comparison_df.columns:
             probmc_methods = comparison_df[comparison_df["category"] == "probmc"]
             baseline_methods = comparison_df[comparison_df["category"] == "baseline"]
 
             if not probmc_methods.empty and not baseline_methods.empty:
-                best_probmc = probmc_methods["rmse_mean"].min()
-                best_baseline = baseline_methods["rmse_mean"].min()
+                best_probmc = probmc_methods[rmse_col].min()
+                best_baseline = baseline_methods[rmse_col].min()
                 if best_baseline > 0:
                     improvement = ((best_baseline - best_probmc) / best_baseline) * 100
                     stats["improvement_pct"] = float(improvement)

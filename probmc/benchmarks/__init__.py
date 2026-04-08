@@ -16,7 +16,7 @@ instantiate baselines by name.
 """
 
 from probmc.benchmarks.benchmark import Benchmark, BenchmarkResult
-from probmc.benchmarks.experiments import Experiment, ExperimentResult
+from probmc.benchmarks.experiment import Experiment, ExperimentResult
 
 __all__ = [
     "Benchmark",
