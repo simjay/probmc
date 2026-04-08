@@ -88,15 +88,15 @@ def load_coat():
 
 
 DATASETS = {
-    "movielens": ("MCAR MovieLens 1M", load_movielens),
-    "yahoo_r3": ("MNAR Yahoo R3", load_yahoo_r3),
-    "coat": ("MNAR Coat", load_coat),
+    "movielens": ("MCAR MovieLens 1M", load_movielens, False),
+    "yahoo_r3": ("MNAR Yahoo R3", load_yahoo_r3, True),
+    "coat": ("MNAR Coat", load_coat, True),
 }
 
 
 def prepare_splits(dataset_name):
     """Load dataset and create shared splits for all methods."""
-    label, loader = DATASETS[dataset_name]
+    label, loader, _ips = DATASETS[dataset_name]
     print(f"\nDataset: {label}")
     X, train_mask, eval_mask = loader()
 
@@ -133,7 +133,7 @@ def _variance_stats(X_var, mask):
 # PMC
 # ---------------------------------------------------------------------------
 
-def run_pmc(X, train_mask, eval_mask, M_train, M_val):
+def run_pmc(X, train_mask, eval_mask, M_train, M_val, ips=False):
     result = {}
 
     # Layer 1: prediction only, train on full train_mask
@@ -144,6 +144,7 @@ def run_pmc(X, train_mask, eval_mask, M_train, M_val):
         structured_params={"closed_form": True},
         residual_params={"rank": 10, "max_iter": 50},
         calibration=None,
+        ips_weighted=ips,
         random_state=SEED,
     )
     pmc1.fit(X, train_mask, estimate_variance=False)
@@ -162,6 +163,7 @@ def run_pmc(X, train_mask, eval_mask, M_train, M_val):
         structured_params={"closed_form": True},
         residual_params={"rank": 10, "max_iter": 50},
         calibration="gaussian",
+        ips_weighted=ips,
         random_state=SEED,
     )
     pmc2.fit(X, M_train, estimate_variance=True)
@@ -315,7 +317,9 @@ def run_sanity_checks(all_results, dataset_label):
     pmf_std = all_results["PMF"]["layer2"]["std_var"]
     check(pmf_std < 1e-6, f"PMF L2 std_var ({pmf_std:.2e}) ≈ 0 (homoscedastic)")
 
-    for name in ["PMC", "BPMF"]:
+    for name in all_results:
+        if name == "PMF":
+            continue
         std = all_results[name]["layer2"]["std_var"]
         check(std > 0.001, f"{name} L2 std_var ({std:.4f}) > 0 (heteroscedastic)")
 
@@ -353,15 +357,16 @@ def run_sanity_checks(all_results, dataset_label):
 # ---------------------------------------------------------------------------
 
 def run_dataset(dataset_name):
-    label = DATASETS[dataset_name][0]
+    label, _, use_ips = DATASETS[dataset_name]
     X, train_mask, eval_mask, M_train, M_val = prepare_splits(dataset_name)
 
+    pmc_label = "PMC-IPS" if use_ips else "PMC"
     all_results = {}
 
-    print("\nRunning PMC...")
-    all_results["PMC"] = run_pmc(X, train_mask, eval_mask, M_train, M_val)
-    print(f"  done ({all_results['PMC']['layer1']['time']:.1f}s pred, "
-          f"{all_results['PMC']['layer2']['time']:.1f}s var)")
+    print(f"\nRunning {pmc_label}...")
+    all_results[pmc_label] = run_pmc(X, train_mask, eval_mask, M_train, M_val, ips=use_ips)
+    print(f"  done ({all_results[pmc_label]['layer1']['time']:.1f}s pred, "
+          f"{all_results[pmc_label]['layer2']['time']:.1f}s var)")
 
     print("Running PMF...")
     all_results["PMF"] = run_baseline(
