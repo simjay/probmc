@@ -9,7 +9,7 @@ import pytest
 
 from probmc.benchmarks.baselines import Baseline, get_baseline_class, list_baselines
 from probmc.benchmarks.datasets import generate_synthetic_data
-from probmc.benchmarks.experiments import Experiment
+from probmc.benchmarks.experiment import Experiment
 
 
 @pytest.fixture
@@ -31,8 +31,8 @@ def test_baseline(method, test_data):
     result = exp.run(use_test_split=False)
 
     assert result is not None
-    assert "rmse" in result.metrics
-    assert np.isfinite(result.metrics["rmse"])
+    assert "layer1_rmse" in result.metrics
+    assert np.isfinite(result.metrics["layer1_rmse"])
 
 
 # ---------------------------------------------------------------------------
@@ -100,7 +100,7 @@ def test_bpmf_uq(test_data):
 
 def test_uq_experiment_baseline_pmf(test_data):
     """Experiment baseline path: PMF produces valid UQ metrics."""
-    from probmc.benchmarks.experiments import Experiment
+    from probmc.benchmarks.experiment import Experiment
 
     X, M = test_data
     config = {"method": "pmf", "dataset": (X, M), "rank": 5, "max_iter": 20, "estimate_variance": True}
@@ -108,23 +108,21 @@ def test_uq_experiment_baseline_pmf(test_data):
     result = exp.run(use_test_split=False)
 
     assert result is not None
-    # Should produce standard accuracy metrics
-    assert "rmse" in result.metrics
-    assert np.isfinite(result.metrics["rmse"])
-    # Should produce UQ-specific metrics (from compute_all_metrics with X_var)
-    assert "calibration_error" in result.metrics
-    assert "coverage_95" in result.metrics
-    # Variance summary should be present
-    assert "mean_variance" in result.metrics
-    assert result.metrics["mean_variance"] > 0
-    # Metadata should indicate baseline
+    assert "layer1_rmse" in result.metrics
+    assert np.isfinite(result.metrics["layer1_rmse"])
+    assert "layer2_mean_var" in result.metrics
+    assert result.metrics["layer2_mean_var"] > 0
+    assert "layer3_1_cal_err" in result.metrics
+    assert "layer3_1_cov95" in result.metrics
+    assert "layer3_2_cal_err" in result.metrics
+    assert "layer3_2_cov95" in result.metrics
     assert result.metadata["category"] == "baseline"
     assert result.metadata["method"] == "pmf"
 
 
 def test_uq_experiment_probmc(test_data):
     """Experiment ProbMC path: ProbMC produces valid UQ metrics."""
-    from probmc.benchmarks.experiments import Experiment
+    from probmc.benchmarks.experiment import Experiment
 
     X, M = test_data
     config = {
@@ -138,15 +136,12 @@ def test_uq_experiment_probmc(test_data):
     result = exp.run(use_test_split=False)
 
     assert result is not None
-    # Should produce standard accuracy metrics
-    assert "rmse" in result.metrics
-    assert np.isfinite(result.metrics["rmse"])
-    # Should produce UQ-specific metrics
-    assert "calibration_error" in result.metrics
-    assert "coverage_95" in result.metrics
-    # Variance summary should be present
-    assert "mean_variance" in result.metrics
-    assert result.metrics["mean_variance"] > 0
-    # Metadata should indicate ProbMC
+    assert "layer1_rmse" in result.metrics
+    assert np.isfinite(result.metrics["layer1_rmse"])
+    assert "layer2_mean_var" in result.metrics
+    assert result.metrics["layer2_mean_var"] > 0
+    assert "layer3_1_cal_err" in result.metrics
+    assert "layer3_1_cov95" in result.metrics
+    assert "layer3_2_cal_err" in result.metrics
+    assert "layer3_2_cov95" in result.metrics
     assert result.metadata["category"] == "probmc"
-    assert result.metadata["estimate_variance"] is True

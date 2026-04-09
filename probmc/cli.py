@@ -103,7 +103,7 @@ def run_get_variance(args) -> None:
         # Check if model has variance fitted
         if not model.has_variance:
             print("Warning: Model does not have variance estimated. Re-fitting with variance...")
-            model.fit(X, M, estimate_variance=True, cv=args.cv)
+            model.fit(X, M, estimate_variance=True)
     else:
         print(f"Training new model with variance (structure={args.structure}, residual={args.residual})...")
         residual_params = {args.residual: {"rank": 10}}
@@ -112,7 +112,7 @@ def run_get_variance(args) -> None:
             residual_method=args.residual,
             residual_params=residual_params,
         )
-        model.fit(X, M, estimate_variance=True, cv=args.cv)
+        model.fit(X, M, estimate_variance=True)
         print("✓ Model trained with variance")
 
     # Get variance
@@ -238,16 +238,17 @@ def run_benchmark(
     
     # Run benchmark
     result = benchmark.run(save_results=True, results_dir=output_dir)
-    
-    # Save raw results if requested (result.json for paper postprocess / load_raw_metrics)
+
+    # Save raw results if requested
     if save_raw:
         result_path = Path(output_dir) / "result.json"
         raw_data = [r.to_dict() for r in result.results]
         with open(result_path, "w") as f:
             json.dump({"results": raw_data}, f, indent=2)
 
-        print("\n=== Results Summary ===")
-        print(result.comparison)
+    print(f"\n=== Results: {benchmark_type} ===")
+    print(result.comparison.to_string())
+    print(f"\nSaved to {output_dir}/")
     return result
 
 
@@ -272,7 +273,6 @@ def main() -> None:
     p_var.add_argument("--model", help="Saved model file (.pkl). Must have estimate_variance=True")
     p_var.add_argument("--structure", default="linear", help="Structure method (default: linear)")
     p_var.add_argument("--residual", default="iterative_svd", help="Residual method (default: iterative_svd)")
-    p_var.add_argument("--cv", action="store_true", default=False, help="Use 5-fold CV+ for conformal calibration (default: holdout)")
 
     # probmc benchmark <suite> [--out DIR] [--n-repeats N] [--save-raw]
     p_bench = subparsers.add_parser(

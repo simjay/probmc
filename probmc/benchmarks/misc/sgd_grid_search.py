@@ -29,7 +29,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from probmc.benchmarks.benchmark import Benchmark
-from probmc.benchmarks.experiments.accuracy import Experiment
+from probmc.benchmarks.experiment import Experiment
 
 GRID = {
     "rank": [5, 10, 15],

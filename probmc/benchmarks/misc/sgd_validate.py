@@ -32,7 +32,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from probmc.benchmarks.benchmark import Benchmark
-from probmc.benchmarks.experiments.accuracy import Experiment
+from probmc.benchmarks.experiment import Experiment
 from probmc.benchmarks.suites.cold_start.utils import create_cold_user_split
 from probmc.benchmarks.suites.robustness.corruptions import inject_corruption
 

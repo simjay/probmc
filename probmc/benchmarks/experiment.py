@@ -325,7 +325,7 @@ class Experiment:
         if self.is_baseline:
             params = {
                 k: v for k, v in self.settings.items()
-                if k not in {"estimate_variance", "normalize", "calibration", "cv"}
+                if k not in {"estimate_variance", "normalize"}
             }
             params["random_state"] = self.random_state
             model = self._create_baseline(self.method, **params)

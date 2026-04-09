@@ -73,19 +73,20 @@ class Benchmark:
         from probmc.benchmarks import Benchmark
         from probmc.benchmarks.datasets import load_movielens
 
-        X, M = load_movielens('100k')
+        X, M = load_movielens('1m')
 
         experiments = [
-            {'structure': 'linear', 'residual': 'iterative_svd', 'rank': 10, 'dataset': (X, M)},
-            {'method': 'softimpute', 'rank': 10, 'dataset': (X, M)},
+            {
+                'structure': {'method': 'linear', 'closed_form': True},
+                'residual': {'method': 'iterative_svd', 'max_iter': 50},
+                'rank': 10,
+                'estimate_variance': True,
+                'dataset': (X, M),
+            },
+            {'method': 'bpmf', 'rank': 10, 'estimate_variance': True, 'dataset': (X, M)},
         ]
 
-        benchmark = Benchmark(
-            name="my_benchmark",
-            experiments=experiments,
-            n_repeats=5
-        )
-
+        benchmark = Benchmark(name="my_benchmark", experiments=experiments, n_repeats=5)
         result = benchmark.run(save_results=True, results_dir="results/benchmark")
         print(result.comparison)
     """
@@ -153,7 +154,6 @@ class Benchmark:
 
         # Create metadata
         metadata = {
-            "benchmark_type": getattr(self, "benchmark_type", "custom"),
             "benchmark_name": self.name,
             "n_experiments": len(self.experiments),
             "n_repeats": self.n_repeats,

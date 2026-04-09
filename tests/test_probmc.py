@@ -115,7 +115,7 @@ class TestProbMCModelFitPredict:
 
     def test_probmc_experiment_works(self, synthetic_data_small, random_state):
         """Test end-to-end experiment."""
-        from probmc.benchmarks.experiments import Experiment
+        from probmc.benchmarks.experiment import Experiment
 
         X_true, M = synthetic_data_small
 
@@ -130,8 +130,8 @@ class TestProbMCModelFitPredict:
         result = exp.run(use_test_split=False)
 
         assert result is not None
-        assert "rmse" in result.metrics
-        assert np.isfinite(result.metrics["rmse"])
+        assert "layer1_rmse" in result.metrics
+        assert np.isfinite(result.metrics["layer1_rmse"])
 
     def test_predict_before_fit_raises_error(self, synthetic_data_small):
         """Test that predict before fit raises error."""
