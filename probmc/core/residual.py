@@ -273,7 +273,28 @@ class SGDResidualLearner(ResidualLearner):
         nn.init.xavier_normal_(user_emb.weight)
         nn.init.xavier_normal_(item_emb.weight)
 
-        params = list(user_emb.parameters()) + list(item_emb.parameters())
+        if self.biased:
+            mu_init = float(np.mean(ratings))
+            global_bias = nn.Parameter(
+                torch.tensor([mu_init], dtype=torch.float32)
+            )
+            user_bias = nn.Embedding(n_rows, 1)
+            item_bias = nn.Embedding(n_cols, 1)
+            nn.init.zeros_(user_bias.weight)
+            nn.init.zeros_(item_bias.weight)
+            params = (
+                list(user_emb.parameters())
+                + list(item_emb.parameters())
+                + [global_bias]
+                + list(user_bias.parameters())
+                + list(item_bias.parameters())
+            )
+        else:
+            global_bias = None
+            user_bias = None
+            item_bias = None
+            params = list(user_emb.parameters()) + list(item_emb.parameters())
+
         optimizer = torch.optim.SGD(params, lr=self.lr, weight_decay=self.lambda_reg)
         loss_fn = nn.MSELoss(reduction="none")
 
@@ -286,7 +307,13 @@ class SGDResidualLearner(ResidualLearner):
                 idx = perm[start : start + batch_size]
                 u_e = user_emb(users_t[idx])
                 i_e = item_emb(items_t[idx])
-                pred = (u_e * i_e).sum(dim=1)
+                dot = (u_e * i_e).sum(dim=1)
+                if self.biased and global_bias is not None:
+                    bu = user_bias(users_t[idx]).squeeze(-1)
+                    bi = item_bias(items_t[idx]).squeeze(-1)
+                    pred = global_bias + bu + bi + dot
+                else:
+                    pred = dot
                 per_sample = loss_fn(pred, ratings_t[idx])
                 loss = torch.mean(weights_t[idx] * per_sample)
                 optimizer.zero_grad()
@@ -296,6 +323,10 @@ class SGDResidualLearner(ResidualLearner):
         with torch.no_grad():
             self.U = user_emb.weight.numpy().copy()
             self.V = item_emb.weight.numpy().copy()
+            if self.biased and global_bias is not None:
+                self._global_mean = float(global_bias.detach().cpu().numpy()[0])
+                self._b_user = user_bias.weight.detach().cpu().numpy().reshape(-1).copy()
+                self._b_item = item_bias.weight.detach().cpu().numpy().reshape(-1).copy()
 
         self.is_fitted = True
         return self
