@@ -11,6 +11,12 @@ Evaluates each model through up to three layers:
 Accuracy-only configs (estimate_variance=False) produce only Layer 1 metrics.
 UQ configs (estimate_variance=True) produce all four layers.
 
+The ``run_calibration`` method provides a richer evaluation with
+properly separated variance and calibration costs:
+  - L2-base:  100% data, Gaussian calibration (no holdout tax)
+  - Holdout:  80% data, Gaussian + Conformal calibration
+  - CV+:      K-fold, Conformal calibration (no data loss, K+1 models)
+
 Replaces the legacy experiments/accuracy.py which conflated all layers
 into a single metric set.
 """
@@ -288,6 +294,215 @@ class Experiment:
             metadata=metadata,
             model=primary_model if return_model else None,
         )
+
+    def run_calibration(
+        self,
+        use_test_split: bool = True,
+        test_ratio: float = 0.2,
+        holdout_ratio: float = 0.2,
+        cv_folds: int = 5,
+    ) -> ExperimentResult:
+        """Run the calibration ablation: L1, L2-base, holdout, CV+.
+
+        Produces metrics with these prefixes:
+          layer1_*               — prediction on full train_mask
+          base_*                 — variance from 100% data + Gaussian calibration
+          holdout_gaussian_*     — variance from 80% data + Gaussian calibration
+          holdout_conformal_*    — variance from 80% data + conformal calibration
+          cvplus_conformal_*     — variance from CV+ (K+1 models) + conformal
+        """
+        train_mask, eval_mask, n_train, n_test, has_test_set = (
+            self._prepare_splits(use_test_split, test_ratio)
+        )
+        metrics: Dict[str, Any] = {}
+
+        tracemalloc.start()
+        total_t0 = time.time()
+
+        # --- Layer 1: Prediction (full train_mask, no variance) ---
+        t0 = time.time()
+        model_l1 = self._create_and_fit(train_mask, estimate_variance=False)
+        X_pred_l1 = self._get_predictions(model_l1, train_mask, eval_mask)
+        metrics["layer1_rmse"] = float(
+            compute_rmse(self.X, X_pred_l1, eval_mask)
+        )
+        metrics["layer1_mae"] = float(
+            compute_mae(self.X, X_pred_l1, eval_mask)
+        )
+        metrics["layer1_time"] = time.time() - t0
+
+        # --- L2-base: Variance on 100% data + Gaussian calibration ---
+        t0 = time.time()
+        model_base = self._create_and_fit(
+            train_mask, estimate_variance=True
+        )
+        X_pred_base = self._get_predictions(
+            model_base, train_mask, eval_mask
+        )
+        X_var_base = self._get_variance(model_base, train_mask)
+        base_var_time = time.time() - t0
+
+        obs_var_base = X_var_base[eval_mask == 1]
+        metrics["base_mean_var"] = float(np.mean(obs_var_base))
+        metrics["base_std_var"] = float(np.std(obs_var_base))
+        metrics["base_var_time"] = base_var_time
+
+        t0 = time.time()
+        metrics["base_gaussian_cal_err"] = float(
+            compute_calibration_error(
+                self.X, X_pred_base, X_var_base, eval_mask
+            )
+        )
+        metrics["base_gaussian_cov95"] = float(
+            compute_coverage(
+                self.X, X_pred_base, X_var_base, 0.95, eval_mask
+            )
+        )
+        metrics["base_gaussian_time"] = base_var_time + (time.time() - t0)
+
+        # --- Holdout: 80% data, Gaussian + Conformal ---
+        M_train, M_val = split_train_test(
+            train_mask,
+            test_ratio=holdout_ratio,
+            random_state=self.random_state + 999,
+        )
+
+        t0 = time.time()
+        model_ho = self._create_and_fit(M_train, estimate_variance=True)
+        X_pred_ho = self._get_predictions(model_ho, M_train, eval_mask)
+        X_var_ho = self._get_variance(model_ho, M_train)
+        ho_var_time = time.time() - t0
+
+        metrics["holdout_var_time"] = ho_var_time
+        metrics["holdout_n_train"] = int(M_train.sum())
+        metrics["holdout_n_val"] = int(M_val.sum())
+
+        t0 = time.time()
+        metrics["holdout_gaussian_cal_err"] = float(
+            compute_calibration_error(
+                self.X, X_pred_ho, X_var_ho, eval_mask
+            )
+        )
+        metrics["holdout_gaussian_cov95"] = float(
+            compute_coverage(
+                self.X, X_pred_ho, X_var_ho, 0.95, eval_mask
+            )
+        )
+        metrics["holdout_gaussian_time"] = ho_var_time + (time.time() - t0)
+
+        t0 = time.time()
+        scores_ho = self._conformal_scores(X_pred_ho, X_var_ho, M_val)
+        metrics["holdout_conformal_cal_err"] = float(
+            compute_calibration_error(
+                self.X, X_pred_ho, X_var_ho, eval_mask,
+                conformal_scores=scores_ho,
+            )
+        )
+        metrics["holdout_conformal_cov95"] = float(
+            compute_coverage(
+                self.X, X_pred_ho, X_var_ho, 0.95, eval_mask,
+                conformal_scores=scores_ho,
+            )
+        )
+        metrics["holdout_conformal_time"] = ho_var_time + (time.time() - t0)
+        metrics["holdout_conformal_n_scores"] = len(scores_ho)
+
+        # --- CV+: K-fold conformal (all data used, K+1 models) ---
+        t0_cvplus = time.time()
+        all_cv_scores = []
+        fold_indices = self._kfold_split(train_mask, cv_folds)
+
+        for fold_train, fold_val in fold_indices:
+            fold_model = self._create_and_fit(
+                fold_train, estimate_variance=True
+            )
+            fold_pred = self._get_predictions(
+                fold_model, fold_train, eval_mask
+            )
+            fold_var = self._get_variance(fold_model, fold_train)
+            fold_scores = self._conformal_scores(
+                fold_pred, fold_var, fold_val
+            )
+            all_cv_scores.append(fold_scores)
+
+        cv_scores = np.concatenate(all_cv_scores)
+
+        # Final model on all training data for predictions
+        model_cv_final = self._create_and_fit(
+            train_mask, estimate_variance=True
+        )
+        X_pred_cv = self._get_predictions(
+            model_cv_final, train_mask, eval_mask
+        )
+        X_var_cv = self._get_variance(model_cv_final, train_mask)
+        cvplus_total_time = time.time() - t0_cvplus
+
+        metrics["cvplus_conformal_cal_err"] = float(
+            compute_calibration_error(
+                self.X, X_pred_cv, X_var_cv, eval_mask,
+                conformal_scores=cv_scores,
+            )
+        )
+        metrics["cvplus_conformal_cov95"] = float(
+            compute_coverage(
+                self.X, X_pred_cv, X_var_cv, 0.95, eval_mask,
+                conformal_scores=cv_scores,
+            )
+        )
+        metrics["cvplus_conformal_time"] = cvplus_total_time
+        metrics["cvplus_conformal_n_scores"] = len(cv_scores)
+        metrics["cvplus_n_models"] = cv_folds + 1
+
+        total_time = time.time() - total_t0
+        _, peak_mem = tracemalloc.get_traced_memory()
+        tracemalloc.stop()
+
+        performance = {
+            "total_time_s": float(total_time),
+            "peak_memory_mb": float(peak_mem / 1024 / 1024),
+        }
+
+        metadata = self._build_metadata(
+            model_cv_final, n_train, n_test, has_test_set, test_ratio
+        )
+        metadata.update(self.extra_metadata)
+        metadata.update(
+            {f"setting_{k}": v for k, v in self.settings.items()}
+        )
+        metadata["ablation_type"] = "calibration"
+
+        return ExperimentResult(
+            metrics=metrics,
+            performance=performance,
+            metadata=metadata,
+        )
+
+    def _kfold_split(
+        self, mask: np.ndarray, k: int,
+    ) -> list:
+        """Split observed entries in *mask* into K folds.
+
+        Returns list of (fold_train_mask, fold_val_mask) pairs.
+        """
+        obs_indices = np.argwhere(mask == 1)
+        rng = np.random.RandomState(self.random_state + 777)
+        rng.shuffle(obs_indices)
+
+        fold_size = len(obs_indices) // k
+        folds = []
+        for i in range(k):
+            start = i * fold_size
+            end = start + fold_size if i < k - 1 else len(obs_indices)
+            val_idx = obs_indices[start:end]
+
+            fold_val = np.zeros_like(mask)
+            fold_val[val_idx[:, 0], val_idx[:, 1]] = 1
+
+            fold_train = mask.copy()
+            fold_train[val_idx[:, 0], val_idx[:, 1]] = 0
+
+            folds.append((fold_train, fold_val))
+        return folds
 
     # ------------------------------------------------------------------
     # Split preparation

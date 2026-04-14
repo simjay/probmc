@@ -1,0 +1,50 @@
+{
+  "probmc": [
+    {
+      "structure": {"method": "linear", "closed_form": true},
+      "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01, "lambda_reg": 0.05, "biased": true},
+      "rank": 10,
+      "estimate_variance": true
+    }
+  ],
+  "benchmarks": {
+    "calibration_mcar_movielens": {
+      "suite": "calibration",
+      "dataset": {"type": "movielens", "name": "1m"},
+      "missingness_type": "mcar"
+    },
+    "calibration_mar_movielens": {
+      "suite": "calibration",
+      "dataset": {"type": "movielens", "name": "1m"},
+      "missingness_type": "mar"
+    },
+    "calibration_mnar_yahoo_r3": {
+      "suite": "calibration",
+      "dataset": {"type": "yahoo_r3"},
+      "missingness_type": "mnar",
+      "probmc": [
+        {
+          "structure": {"method": "linear", "closed_form": true},
+          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01, "lambda_reg": 0.05, "biased": true},
+          "rank": 10,
+          "estimate_variance": true,
+          "ips_weighted": true
+        }
+      ]
+    },
+    "calibration_mnar_coat": {
+      "suite": "calibration",
+      "dataset": {"type": "coat"},
+      "missingness_type": "mnar",
+      "probmc": [
+        {
+          "structure": {"method": "linear", "closed_form": true},
+          "residual": {"method": "sgd", "max_iter": 100, "lr": 0.01, "lambda_reg": 0.05, "biased": true},
+          "rank": 10,
+          "estimate_variance": true,
+          "ips_weighted": true
+        }
+      ]
+    }
+  }
+}

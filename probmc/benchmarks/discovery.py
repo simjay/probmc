@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from typing import Any, Dict, Tuple
 
-CONFIG_FILES = ["accuracy.json", "uq.json"]
+CONFIG_FILES = ["accuracy.json", "uq.json", "calibration.json"]
 
 __all__ = [
     "get_benchmark_types",

@@ -141,7 +141,10 @@ class Benchmark:
                     exp = Experiment.from_config(
                         exp_config, random_state=exp_random_state
                     )
-                    result = exp.run()
+                    if exp_config.get("_calibration"):
+                        result = exp.run_calibration()
+                    else:
+                        result = exp.run()
                     all_results.append(result)
                     pbar.update(1)
             tqdm.write(f"{display_name} ({self.n_repeats} repeats) done")
