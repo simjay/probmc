@@ -5,8 +5,8 @@ All three methods (PMC, PMF, BPMF) are evaluated on identical data splits:
 
   Layer 1   — Prediction:          RMSE, MAE, Time
   Layer 2   — Variance estimation:  MeanVar, StdVar, Time
-  Layer 3-1 — Gaussian calibration: CalErr, Cov@95, Time
-  Layer 3-2 — Conformal calibration: CalErr, Cov@95, Time
+  Layer 3-1 — Interval construction (Gaussian, parametric):        CalErr, Cov@95, Time
+  Layer 3-2 — Interval construction (Conformal, distribution-free): CalErr, Cov@95, Time
 
 Supports three datasets:
   - movielens (MCAR): random 80/20 train/eval split
@@ -174,14 +174,14 @@ def run_pmc(X, train_mask, eval_mask, M_train, M_val, ips=False):
     mean_var, std_var = _variance_stats(X_var2, eval_mask)
     result["layer2"] = {"mean_var": mean_var, "std_var": std_var, "time": t_var}
 
-    # Layer 3-1: Gaussian calibration
+    # Layer 3-1: Gaussian intervals (parametric)
     t0 = time.time()
     cal_err_g = compute_calibration_error(X, X_pred2, X_var2, eval_mask)
     cov95_g = compute_coverage(X, X_pred2, X_var2, 0.95, eval_mask)
     t_gauss = time.time() - t0
     result["layer3_1"] = {"cal_err": cal_err_g, "cov95": cov95_g, "time": t_gauss}
 
-    # Layer 3-2: Conformal calibration
+    # Layer 3-2: Conformal intervals (distribution-free)
     t0 = time.time()
     scores = _conformal_scores(X, X_pred2, X_var2, M_val)
     cal_err_c = compute_calibration_error(
@@ -229,14 +229,14 @@ def run_baseline(cls, kwargs, X, train_mask, eval_mask, M_train, M_val):
     mean_var, std_var = _variance_stats(X_var2, eval_mask)
     result["layer2"] = {"mean_var": mean_var, "std_var": std_var, "time": t_var}
 
-    # Layer 3-1: Gaussian
+    # Layer 3-1: Gaussian intervals
     t0 = time.time()
     cal_err_g = compute_calibration_error(X, X_pred2, X_var2, eval_mask)
     cov95_g = compute_coverage(X, X_pred2, X_var2, 0.95, eval_mask)
     t_gauss = time.time() - t0
     result["layer3_1"] = {"cal_err": cal_err_g, "cov95": cov95_g, "time": t_gauss}
 
-    # Layer 3-2: Conformal
+    # Layer 3-2: Conformal intervals
     t0 = time.time()
     scores = _conformal_scores(X, X_pred2, X_var2, M_val)
     cal_err_c = compute_calibration_error(

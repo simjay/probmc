@@ -5,17 +5,17 @@ Evaluates each model through up to three layers:
 
   Layer 1   — Prediction:           RMSE, MAE, Time
   Layer 2   — Variance estimation:  MeanVar, StdVar, Time
-  Layer 3-1 — Gaussian calibration: CalErr, Cov@95, Time
-  Layer 3-2 — Conformal calibration: CalErr, Cov@95, Time
+  Layer 3-1 — Interval construction (Gaussian, parametric):        CalErr, Cov@95, Time
+  Layer 3-2 — Interval construction (Conformal, distribution-free): CalErr, Cov@95, Time
 
 Accuracy-only configs (estimate_variance=False) produce only Layer 1 metrics.
-UQ configs (estimate_variance=True) produce all four layers.
+UQ configs (estimate_variance=True) produce all three layers.
 
 The ``run_calibration`` method provides a richer evaluation with
-properly separated variance and calibration costs:
-  - L2-base:  100% data, Gaussian calibration (no holdout tax)
-  - Holdout:  80% data, Gaussian + Conformal calibration
-  - CV+:      K-fold, Conformal calibration (no data loss, K+1 models)
+properly separated variance and interval construction costs:
+  - L2-base:  100% data, Gaussian intervals (no holdout tax)
+  - Holdout:  80% data, Gaussian + Conformal intervals
+  - CV+:      K-fold, Conformal intervals (no data loss, K+1 models)
 
 Replaces the legacy experiments/accuracy.py which conflated all layers
 into a single metric set.
@@ -89,9 +89,9 @@ class Experiment:
 
     Layer 1 (Prediction): Train on full train_mask, compute RMSE/MAE.
     Layer 2 (Variance): Train on M_train (80% of train), produce variance.
-    Layer 3-1 (Gaussian): Calibrate Layer 2 variance with Gaussian z-scores.
-    Layer 3-2 (Conformal): Calibrate Layer 2 variance with data-driven
-        quantiles from M_val (20% of train).
+    Layer 3-1 (Gaussian): Construct prediction intervals from Layer 2 variance using z-scores.
+    Layer 3-2 (Conformal): Construct prediction intervals from Layer 2 variance using
+        data-driven quantiles from M_val (20% of train).
 
     Accuracy-only configs produce only Layer 1.
     UQ configs (estimate_variance=True) produce all layers.
@@ -236,8 +236,7 @@ class Experiment:
             metrics["layer2_mean_var"] = float(np.mean(obs_var))
             metrics["layer2_std_var"] = float(np.std(obs_var))
 
-            # Layer 3-1: Gaussian calibration (same predictions/variance,
-            # z-score intervals)
+            # Layer 3-1: Gaussian intervals (parametric, z-scores)
             t0 = time.time()
             metrics["layer3_1_cal_err"] = float(
                 compute_calibration_error(
@@ -251,8 +250,7 @@ class Experiment:
             )
             metrics["layer3_1_time"] = time.time() - t0
 
-            # Layer 3-2: Conformal calibration (same predictions/variance,
-            # data-driven quantiles from M_val)
+            # Layer 3-2: Conformal intervals (distribution-free, from M_val)
             t0 = time.time()
             scores = self._conformal_scores(X_pred_l2, X_var_l2, M_val)
             metrics["layer3_2_cal_err"] = float(
@@ -306,10 +304,10 @@ class Experiment:
 
         Produces metrics with these prefixes:
           layer1_*               — prediction on full train_mask
-          base_*                 — variance from 100% data + Gaussian calibration
-          holdout_gaussian_*     — variance from 80% data + Gaussian calibration
-          holdout_conformal_*    — variance from 80% data + conformal calibration
-          cvplus_conformal_*     — variance from CV+ (K+1 models) + conformal
+          base_*                 — 100% data, Gaussian intervals
+          holdout_gaussian_*     — 80% data, Gaussian intervals
+          holdout_conformal_*    — 80% data, conformal intervals
+          cvplus_conformal_*     — CV+ (K+1 models), conformal intervals
         """
         train_mask, eval_mask, n_train, n_test, has_test_set = (
             self._prepare_splits(use_test_split, test_ratio)
@@ -331,7 +329,7 @@ class Experiment:
         )
         metrics["layer1_time"] = time.time() - t0
 
-        # --- L2-base: Variance on 100% data + Gaussian calibration ---
+        # --- L2-base: Variance on 100% data, Gaussian intervals ---
         t0 = time.time()
         model_base = self._create_and_fit(
             train_mask, estimate_variance=True
@@ -576,7 +574,7 @@ class Experiment:
         X_var: np.ndarray,
         M_val: np.ndarray,
     ) -> np.ndarray:
-        """Compute |error| / std on validation entries for conformal calibration."""
+        """Compute |error| / std on validation entries for conformal interval construction."""
         obs = M_val == 1
         errors = np.abs(self.X[obs] - X_pred[obs])
         std = np.sqrt(np.maximum(X_var[obs], 1e-8))
