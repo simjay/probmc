@@ -1,0 +1,41 @@
+name: Refresh published documentation
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: pip
+      - name: Install the documented release from PyPI
+        run: |
+          version=$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          python -m pip install "probmc[docs]==$version"
+      - name: Test examples and build the reference from the installed release
+        working-directory: ${{ runner.temp }}
+        run: |
+          python -m sphinx -W -b doctest "$GITHUB_WORKSPACE/docs" doctests
+          python -m sphinx -W -b html "$GITHUB_WORKSPACE/docs" site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v5
