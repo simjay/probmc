@@ -90,10 +90,10 @@ class NeuMFBaseline(Baseline):
         """
         import torch
 
-        h_gmf = model.gmf.h(users, items)       # (batch, num_factors)
-        h_mlp = model.mlp.h(users, items)        # (batch, layers[-1])
-        h = torch.cat([h_gmf, h_mlp], dim=-1)    # (batch, 2 * num_factors)
-        output = model.logit(h).view(-1)          # (batch,)
+        h_gmf = model.gmf.h(users, items)  # (batch, num_factors)
+        h_mlp = model.mlp.h(users, items)  # (batch, layers[-1])
+        h = torch.cat([h_gmf, h_mlp], dim=-1)  # (batch, 2 * num_factors)
+        output = model.logit(h).view(-1)  # (batch,)
         return output
 
     # ------------------------------------------------------------------
@@ -152,9 +152,7 @@ class NeuMFBaseline(Baseline):
         ).to(device)
 
         # --- train with MSE (explicit ratings) instead of BCE (implicit) --
-        optimizer = torch.optim.Adam(
-            self._model.parameters(), lr=self.learning_rate
-        )
+        optimizer = torch.optim.Adam(self._model.parameters(), lr=self.learning_rate)
         loss_fn = nn.MSELoss()
 
         self._model.train()
@@ -164,9 +162,7 @@ class NeuMFBaseline(Baseline):
                 batch_items = batch_items.to(device)
                 batch_ratings = batch_ratings.to(device)
 
-                preds = self._forward_regression(
-                    self._model, batch_users, batch_items
-                )
+                preds = self._forward_regression(self._model, batch_users, batch_items)
                 loss = loss_fn(preds, batch_ratings)
 
                 optimizer.zero_grad()
@@ -223,12 +219,12 @@ class NeuMFBaseline(Baseline):
         with torch.no_grad():
             for start in range(0, len(pred_rows), batch_size):
                 end = min(start + batch_size, len(pred_rows))
-                batch_users = torch.tensor(
-                    pred_rows[start:end], dtype=torch.long
-                ).to(device)
-                batch_items = torch.tensor(
-                    pred_cols[start:end], dtype=torch.long
-                ).to(device)
+                batch_users = torch.tensor(pred_rows[start:end], dtype=torch.long).to(
+                    device
+                )
+                batch_items = torch.tensor(pred_cols[start:end], dtype=torch.long).to(
+                    device
+                )
 
                 scores = (
                     self._forward_regression(self._model, batch_users, batch_items)

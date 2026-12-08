@@ -123,9 +123,7 @@ def initialize_latent_factors(
         if len(row_idx) > 0:
             X_obs = X[row_idx, col_idx]
 
-            sparse_X = csr_matrix(
-                (X_obs, (row_idx, col_idx)), shape=(n_rows, n_cols)
-            )
+            sparse_X = csr_matrix((X_obs, (row_idx, col_idx)), shape=(n_rows, n_cols))
 
             svd = TruncatedSVD(n_components=rank, random_state=random_state)
             svd.fit(sparse_X)
@@ -138,5 +136,3 @@ def initialize_latent_factors(
         V = np.random.randn(n_cols, rank) * 0.1
 
     return U, V
-
-

@@ -26,14 +26,3 @@ def synthetic_data_small(random_state):
         random_state=random_state,
     )
     return X_true, M
-
-
-@pytest.fixture
-def coat_dataset():
-    """Coat dataset (290x300) for persistence tests."""
-    from probmc.benchmarks.benchmark import Benchmark
-
-    try:
-        return Benchmark.load_dataset({"type": "coat"})
-    except FileNotFoundError:
-        pytest.skip("Coat dataset not found")

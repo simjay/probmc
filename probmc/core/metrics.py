@@ -5,9 +5,8 @@ All metrics for evaluating matrix completion models, including basic metrics
 (RMSE, MAE) and uncertainty quantification metrics (calibration, coverage).
 """
 
-from typing import Any, Dict, Iterable, Optional, Tuple
-
 import warnings
+from typing import Any, Dict, Iterable, Optional, Tuple
 
 import numpy as np
 from scipy.stats import norm, spearmanr
@@ -257,7 +256,7 @@ def compute_rank_correlation(
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", category=ConstantInputWarning)
         correlation, _ = spearmanr(true_values, pred_values)
-    
+
     # Ensure always return a float
     if isinstance(correlation, np.ndarray):
         correlation = correlation.item()
@@ -472,5 +471,3 @@ def compute_coverage(
     coverage_rate = np.mean(covered)
 
     return float(coverage_rate)
-
-

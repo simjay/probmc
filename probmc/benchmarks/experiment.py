@@ -136,15 +136,25 @@ class Experiment:
             self.residual_method = None
             self.is_baseline = True
             blocklist = {
-                "dataset", "method", "test_mask", "name",
-                "structure", "residual", "rank",
-                "pattern", "category", "sparsity_level", "ablation_type",
-                "missing_ratio", "missingness_type", "corruption_type",
-                "corruption_ratio", "mar_target_missing_ratio", "test_ratio",
+                "dataset",
+                "method",
+                "test_mask",
+                "name",
+                "structure",
+                "residual",
+                "rank",
+                "pattern",
+                "category",
+                "sparsity_level",
+                "ablation_type",
+                "missing_ratio",
+                "missingness_type",
+                "corruption_type",
+                "corruption_ratio",
+                "mar_target_missing_ratio",
+                "test_ratio",
             }
-            self.settings = {
-                k: v for k, v in config.items() if k not in blocklist
-            }
+            self.settings = {k: v for k, v in config.items() if k not in blocklist}
         else:
             self.method = None
             self.structure_method = config["structure"]["method"]
@@ -155,16 +165,24 @@ class Experiment:
                 "residual": config["residual"],
             }
             for key in (
-                "rank", "normalize", "estimate_variance",
-                "ips_weighted", "propensity_clip",
+                "rank",
+                "normalize",
+                "estimate_variance",
+                "ips_weighted",
+                "propensity_clip",
             ):
                 if key in config:
                     self.settings[key] = config[key]
 
         self.extra_metadata = {}
         for key in [
-            "pattern", "category", "sparsity_level", "ablation_type",
-            "missing_ratio", "missingness_type", "corruption_type",
+            "pattern",
+            "category",
+            "sparsity_level",
+            "ablation_type",
+            "missing_ratio",
+            "missingness_type",
+            "corruption_type",
             "corruption_ratio",
         ]:
             if key in config:
@@ -199,8 +217,8 @@ class Experiment:
 
         Returns ExperimentResult with flat, namespaced metric keys.
         """
-        train_mask, eval_mask, n_train, n_test, has_test_set = (
-            self._prepare_splits(use_test_split, test_ratio)
+        train_mask, eval_mask, n_train, n_test, has_test_set = self._prepare_splits(
+            use_test_split, test_ratio
         )
 
         estimate_variance = self.settings.get("estimate_variance", False)
@@ -221,7 +239,8 @@ class Experiment:
         model_l2 = None
         if estimate_variance:
             M_train, M_val = split_train_test(
-                train_mask, test_ratio=0.2,
+                train_mask,
+                test_ratio=0.2,
                 random_state=self.random_state + 999,
             )
 
@@ -239,14 +258,10 @@ class Experiment:
             # Layer 3-1: Gaussian intervals (parametric, z-scores)
             t0 = time.time()
             metrics["layer3_1_cal_err"] = float(
-                compute_calibration_error(
-                    self.X, X_pred_l2, X_var_l2, eval_mask
-                )
+                compute_calibration_error(self.X, X_pred_l2, X_var_l2, eval_mask)
             )
             metrics["layer3_1_cov95"] = float(
-                compute_coverage(
-                    self.X, X_pred_l2, X_var_l2, 0.95, eval_mask
-                )
+                compute_coverage(self.X, X_pred_l2, X_var_l2, 0.95, eval_mask)
             )
             metrics["layer3_1_time"] = time.time() - t0
 
@@ -255,13 +270,20 @@ class Experiment:
             scores = self._conformal_scores(X_pred_l2, X_var_l2, M_val)
             metrics["layer3_2_cal_err"] = float(
                 compute_calibration_error(
-                    self.X, X_pred_l2, X_var_l2, eval_mask,
+                    self.X,
+                    X_pred_l2,
+                    X_var_l2,
+                    eval_mask,
                     conformal_scores=scores,
                 )
             )
             metrics["layer3_2_cov95"] = float(
                 compute_coverage(
-                    self.X, X_pred_l2, X_var_l2, 0.95, eval_mask,
+                    self.X,
+                    X_pred_l2,
+                    X_var_l2,
+                    0.95,
+                    eval_mask,
                     conformal_scores=scores,
                 )
             )
@@ -282,9 +304,7 @@ class Experiment:
             primary_model, n_train, n_test, has_test_set, test_ratio
         )
         metadata.update(self.extra_metadata)
-        metadata.update(
-            {f"setting_{k}": v for k, v in self.settings.items()}
-        )
+        metadata.update({f"setting_{k}": v for k, v in self.settings.items()})
 
         return ExperimentResult(
             metrics=metrics,
@@ -309,8 +329,8 @@ class Experiment:
           holdout_conformal_*    — 80% data, conformal intervals
           cvplus_conformal_*     — CV+ (K+1 models), conformal intervals
         """
-        train_mask, eval_mask, n_train, n_test, has_test_set = (
-            self._prepare_splits(use_test_split, test_ratio)
+        train_mask, eval_mask, n_train, n_test, has_test_set = self._prepare_splits(
+            use_test_split, test_ratio
         )
         metrics: Dict[str, Any] = {}
 
@@ -321,22 +341,14 @@ class Experiment:
         t0 = time.time()
         model_l1 = self._create_and_fit(train_mask, estimate_variance=False)
         X_pred_l1 = self._get_predictions(model_l1, train_mask, eval_mask)
-        metrics["layer1_rmse"] = float(
-            compute_rmse(self.X, X_pred_l1, eval_mask)
-        )
-        metrics["layer1_mae"] = float(
-            compute_mae(self.X, X_pred_l1, eval_mask)
-        )
+        metrics["layer1_rmse"] = float(compute_rmse(self.X, X_pred_l1, eval_mask))
+        metrics["layer1_mae"] = float(compute_mae(self.X, X_pred_l1, eval_mask))
         metrics["layer1_time"] = time.time() - t0
 
         # --- L2-base: Variance on 100% data, Gaussian intervals ---
         t0 = time.time()
-        model_base = self._create_and_fit(
-            train_mask, estimate_variance=True
-        )
-        X_pred_base = self._get_predictions(
-            model_base, train_mask, eval_mask
-        )
+        model_base = self._create_and_fit(train_mask, estimate_variance=True)
+        X_pred_base = self._get_predictions(model_base, train_mask, eval_mask)
         X_var_base = self._get_variance(model_base, train_mask)
         base_var_time = time.time() - t0
 
@@ -347,14 +359,10 @@ class Experiment:
 
         t0 = time.time()
         metrics["base_gaussian_cal_err"] = float(
-            compute_calibration_error(
-                self.X, X_pred_base, X_var_base, eval_mask
-            )
+            compute_calibration_error(self.X, X_pred_base, X_var_base, eval_mask)
         )
         metrics["base_gaussian_cov95"] = float(
-            compute_coverage(
-                self.X, X_pred_base, X_var_base, 0.95, eval_mask
-            )
+            compute_coverage(self.X, X_pred_base, X_var_base, 0.95, eval_mask)
         )
         metrics["base_gaussian_time"] = base_var_time + (time.time() - t0)
 
@@ -377,14 +385,10 @@ class Experiment:
 
         t0 = time.time()
         metrics["holdout_gaussian_cal_err"] = float(
-            compute_calibration_error(
-                self.X, X_pred_ho, X_var_ho, eval_mask
-            )
+            compute_calibration_error(self.X, X_pred_ho, X_var_ho, eval_mask)
         )
         metrics["holdout_gaussian_cov95"] = float(
-            compute_coverage(
-                self.X, X_pred_ho, X_var_ho, 0.95, eval_mask
-            )
+            compute_coverage(self.X, X_pred_ho, X_var_ho, 0.95, eval_mask)
         )
         metrics["holdout_gaussian_time"] = ho_var_time + (time.time() - t0)
 
@@ -392,13 +396,20 @@ class Experiment:
         scores_ho = self._conformal_scores(X_pred_ho, X_var_ho, M_val)
         metrics["holdout_conformal_cal_err"] = float(
             compute_calibration_error(
-                self.X, X_pred_ho, X_var_ho, eval_mask,
+                self.X,
+                X_pred_ho,
+                X_var_ho,
+                eval_mask,
                 conformal_scores=scores_ho,
             )
         )
         metrics["holdout_conformal_cov95"] = float(
             compute_coverage(
-                self.X, X_pred_ho, X_var_ho, 0.95, eval_mask,
+                self.X,
+                X_pred_ho,
+                X_var_ho,
+                0.95,
+                eval_mask,
                 conformal_scores=scores_ho,
             )
         )
@@ -411,39 +422,36 @@ class Experiment:
         fold_indices = self._kfold_split(train_mask, cv_folds)
 
         for fold_train, fold_val in fold_indices:
-            fold_model = self._create_and_fit(
-                fold_train, estimate_variance=True
-            )
-            fold_pred = self._get_predictions(
-                fold_model, fold_train, eval_mask
-            )
+            fold_model = self._create_and_fit(fold_train, estimate_variance=True)
+            fold_pred = self._get_predictions(fold_model, fold_train, eval_mask)
             fold_var = self._get_variance(fold_model, fold_train)
-            fold_scores = self._conformal_scores(
-                fold_pred, fold_var, fold_val
-            )
+            fold_scores = self._conformal_scores(fold_pred, fold_var, fold_val)
             all_cv_scores.append(fold_scores)
 
         cv_scores = np.concatenate(all_cv_scores)
 
         # Final model on all training data for predictions
-        model_cv_final = self._create_and_fit(
-            train_mask, estimate_variance=True
-        )
-        X_pred_cv = self._get_predictions(
-            model_cv_final, train_mask, eval_mask
-        )
+        model_cv_final = self._create_and_fit(train_mask, estimate_variance=True)
+        X_pred_cv = self._get_predictions(model_cv_final, train_mask, eval_mask)
         X_var_cv = self._get_variance(model_cv_final, train_mask)
         cvplus_total_time = time.time() - t0_cvplus
 
         metrics["cvplus_conformal_cal_err"] = float(
             compute_calibration_error(
-                self.X, X_pred_cv, X_var_cv, eval_mask,
+                self.X,
+                X_pred_cv,
+                X_var_cv,
+                eval_mask,
                 conformal_scores=cv_scores,
             )
         )
         metrics["cvplus_conformal_cov95"] = float(
             compute_coverage(
-                self.X, X_pred_cv, X_var_cv, 0.95, eval_mask,
+                self.X,
+                X_pred_cv,
+                X_var_cv,
+                0.95,
+                eval_mask,
                 conformal_scores=cv_scores,
             )
         )
@@ -464,9 +472,7 @@ class Experiment:
             model_cv_final, n_train, n_test, has_test_set, test_ratio
         )
         metadata.update(self.extra_metadata)
-        metadata.update(
-            {f"setting_{k}": v for k, v in self.settings.items()}
-        )
+        metadata.update({f"setting_{k}": v for k, v in self.settings.items()})
         metadata["ablation_type"] = "calibration"
 
         return ExperimentResult(
@@ -476,7 +482,9 @@ class Experiment:
         )
 
     def _kfold_split(
-        self, mask: np.ndarray, k: int,
+        self,
+        mask: np.ndarray,
+        k: int,
     ) -> list:
         """Split observed entries in *mask* into K folds.
 
@@ -515,15 +523,27 @@ class Experiment:
         if getattr(self, "test_mask", None) is not None:
             train_mask = self.M
             eval_mask = self.test_mask
-            return (train_mask, eval_mask,
-                    int(train_mask.sum()), int(eval_mask.sum()), True)
+            return (
+                train_mask,
+                eval_mask,
+                int(train_mask.sum()),
+                int(eval_mask.sum()),
+                True,
+            )
 
         if use_test_split:
             train_mask, eval_mask = split_train_test(
-                self.M, test_ratio=test_ratio, random_state=self.random_state,
+                self.M,
+                test_ratio=test_ratio,
+                random_state=self.random_state,
             )
-            return (train_mask, eval_mask,
-                    int(train_mask.sum()), int(eval_mask.sum()), True)
+            return (
+                train_mask,
+                eval_mask,
+                int(train_mask.sum()),
+                int(eval_mask.sum()),
+                True,
+            )
 
         return self.M, self.M, int(self.M.sum()), 0, False
 
@@ -532,12 +552,15 @@ class Experiment:
     # ------------------------------------------------------------------
 
     def _create_and_fit(
-        self, mask: np.ndarray, estimate_variance: bool,
+        self,
+        mask: np.ndarray,
+        estimate_variance: bool,
     ) -> Any:
         """Create a fresh model and fit it on *mask*."""
         if self.is_baseline:
             params = {
-                k: v for k, v in self.settings.items()
+                k: v
+                for k, v in self.settings.items()
                 if k not in {"estimate_variance", "normalize"}
             }
             params["random_state"] = self.random_state
@@ -547,13 +570,18 @@ class Experiment:
 
         calibration = "gaussian" if estimate_variance else None
         model = self._build_probmc_model(
-            self.settings, self.random_state, calibration=calibration,
+            self.settings,
+            self.random_state,
+            calibration=calibration,
         )
         model.fit(self.X, mask, estimate_variance=estimate_variance)
         return model
 
     def _get_predictions(
-        self, model: Any, mask: np.ndarray, eval_mask: np.ndarray,
+        self,
+        model: Any,
+        mask: np.ndarray,
+        eval_mask: np.ndarray,
     ) -> np.ndarray:
         """Get predictions from a fitted model."""
         if self.is_baseline:
@@ -561,7 +589,9 @@ class Experiment:
         return model.predict()
 
     def _get_variance(
-        self, model: Any, mask: np.ndarray,
+        self,
+        model: Any,
+        mask: np.ndarray,
     ) -> np.ndarray:
         """Get variance from a fitted model."""
         if self.is_baseline:
@@ -598,9 +628,7 @@ class Experiment:
                 "method": self.method,
                 "type": "baseline",
                 "category": "baseline",
-                "supports_uq": (
-                    hasattr(model, "supports_uq") and model.supports_uq()
-                ),
+                "supports_uq": (hasattr(model, "supports_uq") and model.supports_uq()),
                 "random_state": self.random_state,
                 "data_shape": self.X.shape,
                 "n_observed": int(self.M.sum()),

@@ -1,28 +1,26 @@
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "probmc"
-version = "0.0.1"
+version = "0.1.0"
 description = "Probabilistic Matrix Completion Framework"
 readme = "README.md"
-license = {text = "MIT"}
+license = "MIT"
 authors = [
     {name = "Jaehyun Sim", email = "simjay@simjay.com"}
 ]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
-    "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Topic :: Scientific/Engineering :: Mathematics",
 ]
-requires-python = ">=3.10"
+requires-python = ">=3.11,<3.13"
 dependencies = [
     "numpy==1.26.4",
     "scipy==1.16.0",
@@ -48,7 +46,8 @@ research = [
     # Dataset utilities
     "pyampute==0.0.3",
     "kagglehub==0.3.13",
-    # Development tools
+]
+dev = [
     "build==1.2.2.post1",
     "pytest==8.4.1",
     "pytest-cov==6.2.1",
@@ -60,7 +59,8 @@ research = [
     "scipy-stubs==1.16.0.2",
     "types-seaborn==0.13.2.20250516",
     "types-PyYAML==6.0.12.20250516",
-    # Documentation
+]
+docs = [
     "sphinx==8.2.3",
     "sphinx-rtd-theme==3.0.2",
     "sphinx-autodoc-typehints==3.2.0",
@@ -73,19 +73,23 @@ probmc = "probmc.__main__:main"
 [project.urls]
 Homepage = "https://github.com/simjay/probmc"
 Repository = "https://github.com/simjay/probmc"
-Documentation = "https://probmc.readthedocs.io"
+Documentation = "https://simjay.github.io/probmc/"
 Issues = "https://github.com/simjay/probmc/issues"
 
 [tool.setuptools.packages.find]
 where = ["."]
+include = ["probmc", "probmc.*"]
+namespaces = false
 
-[tool.flake8]
-max-line-length = 88
-extend-ignore = ["E203"]
+[tool.setuptools.package-data]
+"probmc.benchmarks" = ["configs/*.json"]
+
+[tool.pytest.ini_options]
+markers = ["research: requires optional research dependencies"]
 
 [tool.black]
 line-length = 88
-target-version = ['py310']
+target-version = ['py311']
 
 [tool.isort]
 profile = "black"
@@ -98,7 +102,7 @@ ensure_newline_before_comments = true
 skip = ["__init__.py"]
 
 [tool.mypy]
-python_version = "3.10"
+python_version = "3.11"
 warn_return_any = false
 warn_unused_configs = true
 disallow_untyped_defs = true

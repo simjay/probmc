@@ -53,9 +53,7 @@ class _MFIPSModel(nn.Module):
         if isinstance(module, nn.Embedding):
             nn.init.xavier_normal_(module.weight)
 
-    def forward(
-        self, users: torch.Tensor, items: torch.Tensor
-    ) -> torch.Tensor:
+    def forward(self, users: torch.Tensor, items: torch.Tensor) -> torch.Tensor:
         user_e = self.user_embedding(users)
         item_e = self.item_embedding(items)
         return torch.mul(user_e, item_e).sum(dim=1)
@@ -127,12 +125,10 @@ class MFIPSBaseline(Baseline):
         for _ in range(self.n_epochs):
             perm = torch.randperm(n_obs)
             for start in range(0, n_obs, batch_size):
-                idx = perm[start: start + batch_size]
+                idx = perm[start : start + batch_size]
                 output = self._model(users_t[idx], items_t[idx])
                 per_sample_loss = loss_fn(output, ratings_t[idx])
-                loss = torch.mean(
-                    1.0 / (propensity_t[idx] + 1e-7) * per_sample_loss
-                )
+                loss = torch.mean(1.0 / (propensity_t[idx] + 1e-7) * per_sample_loss)
                 optimizer.zero_grad()
                 loss.backward()
                 optimizer.step()
@@ -141,9 +137,7 @@ class MFIPSBaseline(Baseline):
         self.is_fitted = True
         return self
 
-    def predict(
-        self, X: np.ndarray, M: np.ndarray, **kwargs: Any
-    ) -> np.ndarray:
+    def predict(self, X: np.ndarray, M: np.ndarray, **kwargs: Any) -> np.ndarray:
         if not self.is_fitted or self._model is None:
             raise ValueError("Model must be fitted before prediction")
 

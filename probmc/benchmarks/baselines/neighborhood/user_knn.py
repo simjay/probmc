@@ -9,7 +9,6 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-
 from surprise import Dataset, KNNBaseline, Reader
 
 from probmc.benchmarks.baselines.base import Baseline
@@ -48,11 +47,13 @@ class UserKNNBaseline(Baseline):
         """
         # Convert to surprise format using vectorized numpy
         obs_rows, obs_cols = np.where(M == 1)
-        df = pd.DataFrame({
-            "user": obs_rows,
-            "item": obs_cols,
-            "rating": X[obs_rows, obs_cols].astype(np.float64),
-        })
+        df = pd.DataFrame(
+            {
+                "user": obs_rows,
+                "item": obs_cols,
+                "rating": X[obs_rows, obs_cols].astype(np.float64),
+            }
+        )
 
         # Create Dataset
         observed = X[M == 1]
@@ -63,7 +64,9 @@ class UserKNNBaseline(Baseline):
         # Create and fit KNNBaseline model with user-based similarity
         sim_options = {"name": "pearson", "user_based": True, "min_support": 1}
         params = {k: v for k, v in self.params.items() if k != "random_state"}
-        self.knn_model = KNNBaseline(k=self.k, sim_options=sim_options, verbose=False, **params)
+        self.knn_model = KNNBaseline(
+            k=self.k, sim_options=sim_options, verbose=False, **params
+        )
         self.trainset = dataset.build_full_trainset()
         self.knn_model.fit(self.trainset)
 
@@ -71,7 +74,9 @@ class UserKNNBaseline(Baseline):
 
         return self
 
-    def predict(self, X: np.ndarray, M: np.ndarray, eval_mask=None, **kwargs: Any) -> np.ndarray:
+    def predict(
+        self, X: np.ndarray, M: np.ndarray, eval_mask=None, **kwargs: Any
+    ) -> np.ndarray:
         """
         Predict missing values.
 
@@ -121,4 +126,3 @@ class UserKNNBaseline(Baseline):
     def method_name(self) -> str:
         """Return method name."""
         return "user_knn"
-

@@ -1,5 +1,4 @@
 import argparse
-import json
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -11,7 +10,7 @@ def _load_data_and_mask(
     """Load X and M from data/mask files. Infer M from NaN when CSV and no mask."""
     import numpy as np
     import pandas as pd
-    
+
     if data_path.suffix == ".npy":
         X = np.load(data_path)
     elif data_path.suffix == ".csv":
@@ -41,6 +40,7 @@ def run_fill(args) -> None:
     """Fill missing values in a matrix."""
     import numpy as np
     import pandas as pd
+
     from probmc.core.model import ProbabilisticMatrixCompletion
 
     data_path = Path(args.data_file)
@@ -51,7 +51,9 @@ def run_fill(args) -> None:
         print(f"Loading model from {args.model}...")
         model = ProbabilisticMatrixCompletion.load(args.model)
     else:
-        print(f"Training new model (structure={args.structure}, residual={args.residual})...")
+        print(
+            f"Training new model (structure={args.structure}, residual={args.residual})..."
+        )
         residual_params = {args.residual: {"rank": 10}}
         model = ProbabilisticMatrixCompletion(
             structure_method=args.structure,
@@ -83,14 +85,14 @@ def run_fill(args) -> None:
         output_path = output_path.with_suffix(".npy")
         np.save(output_path, X_pred)
 
-    print(f"\n✓ Matrix completion complete!")
+    print("\n✓ Matrix completion complete!")
     print(f"  Output: {output_path}")
 
 
 def run_get_variance(args) -> None:
     """Get variance estimates for missing values."""
     import numpy as np
-    import pandas as pd
+
     from probmc.core.model import ProbabilisticMatrixCompletion
 
     data_path = Path(args.data_file)
@@ -102,10 +104,14 @@ def run_get_variance(args) -> None:
         model = ProbabilisticMatrixCompletion.load(args.model)
         # Check if model has variance fitted
         if not model.has_variance:
-            print("Warning: Model does not have variance estimated. Re-fitting with variance...")
+            print(
+                "Warning: Model does not have variance estimated. Re-fitting with variance..."
+            )
             model.fit(X, M, estimate_variance=True)
     else:
-        print(f"Training new model with variance (structure={args.structure}, residual={args.residual})...")
+        print(
+            f"Training new model with variance (structure={args.structure}, residual={args.residual})..."
+        )
         residual_params = {args.residual: {"rank": 10}}
         model = ProbabilisticMatrixCompletion(
             structure_method=args.structure,
@@ -129,7 +135,7 @@ def run_get_variance(args) -> None:
     output_path.parent.mkdir(parents=True, exist_ok=True)
     np.save(output_path, X_var)
 
-    print(f"\n✓ Variance extraction complete!")
+    print("\n✓ Variance extraction complete!")
     print(f"  Output: {output_path}")
     print(f"  Mean variance: {np.mean(X_var[M == 0]):.4f}")
     print(f"  Std variance: {np.std(X_var[M == 0]):.4f}")
@@ -200,8 +206,6 @@ def _download_movielens(data_dir: Path) -> None:
     print("MovieLens download complete!")
 
 
-
-
 def run_benchmark(
     benchmark_type: str,
     output_dir: str | None,
@@ -217,10 +221,10 @@ def run_benchmark(
         n_repeats: Optional number of repeats override
         save_raw: If True, save raw experiment results (result.json)
     """
+    import json
     from datetime import datetime
     from pathlib import Path
-    import json
-    
+
     from probmc.benchmarks.benchmark import Benchmark
 
     # Create benchmark from config
@@ -229,13 +233,13 @@ def run_benchmark(
         n_repeats=n_repeats or 10,
         random_state=42,
     )
-    
+
     # Determine output directory
     if output_dir is None:
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         suite_name = benchmark_type.split("_")[0]
         output_dir = f"results/benchmarks/{suite_name}/{benchmark_type}/{timestamp}"
-    
+
     # Run benchmark
     result = benchmark.run(save_results=True, results_dir=output_dir)
 
@@ -259,20 +263,48 @@ def main() -> None:
     # probmc fill <data_file> [options]
     p_fill = subparsers.add_parser("fill", help="Fill missing values in a matrix")
     p_fill.add_argument("data_file", help="Input data file (.npy or .csv)")
-    p_fill.add_argument("--mask", help="Mask file (.npy or .csv). If not provided, inferred from NaN for CSV")
-    p_fill.add_argument("--output", help="Output file (default: <data_file>_filled.<ext>)")
-    p_fill.add_argument("--model", help="Saved model file (.pkl). If not provided, trains a new model")
-    p_fill.add_argument("--structure", default="linear", help="Structure method (default: linear)")
-    p_fill.add_argument("--residual", default="iterative_svd", help="Residual method (default: iterative_svd)")
+    p_fill.add_argument(
+        "--mask",
+        help="Mask file (.npy or .csv). If not provided, inferred from NaN for CSV",
+    )
+    p_fill.add_argument(
+        "--output", help="Output file (default: <data_file>_filled.<ext>)"
+    )
+    p_fill.add_argument(
+        "--model", help="Saved model file (.pkl). If not provided, trains a new model"
+    )
+    p_fill.add_argument(
+        "--structure", default="linear", help="Structure method (default: linear)"
+    )
+    p_fill.add_argument(
+        "--residual",
+        default="iterative_svd",
+        help="Residual method (default: iterative_svd)",
+    )
 
     # probmc get-variance <data_file> [options]
-    p_var = subparsers.add_parser("get-variance", help="Get variance estimates for missing values")
+    p_var = subparsers.add_parser(
+        "get-variance", help="Get variance estimates for missing values"
+    )
     p_var.add_argument("data_file", help="Input data file (.npy or .csv)")
-    p_var.add_argument("--mask", help="Mask file (.npy or .csv). If not provided, inferred from NaN for CSV")
-    p_var.add_argument("--output", help="Output file (default: <data_file>_variance.npy)")
-    p_var.add_argument("--model", help="Saved model file (.pkl). Must have estimate_variance=True")
-    p_var.add_argument("--structure", default="linear", help="Structure method (default: linear)")
-    p_var.add_argument("--residual", default="iterative_svd", help="Residual method (default: iterative_svd)")
+    p_var.add_argument(
+        "--mask",
+        help="Mask file (.npy or .csv). If not provided, inferred from NaN for CSV",
+    )
+    p_var.add_argument(
+        "--output", help="Output file (default: <data_file>_variance.npy)"
+    )
+    p_var.add_argument(
+        "--model", help="Saved model file (.pkl). Must have estimate_variance=True"
+    )
+    p_var.add_argument(
+        "--structure", default="linear", help="Structure method (default: linear)"
+    )
+    p_var.add_argument(
+        "--residual",
+        default="iterative_svd",
+        help="Residual method (default: iterative_svd)",
+    )
 
     # probmc benchmark <suite> [--out DIR] [--n-repeats N] [--save-raw]
     p_bench = subparsers.add_parser(

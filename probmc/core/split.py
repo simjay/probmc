@@ -77,9 +77,7 @@ def split_k_folds(
     if n_observed == 0:
         raise ValueError("Mask M has no observed entries (all zeros)")
     if n_observed < k:
-        raise ValueError(
-            f"Need at least k={k} observed entries, got {n_observed}"
-        )
+        raise ValueError(f"Need at least k={k} observed entries, got {n_observed}")
 
     indices = np.arange(n_observed)
     rng = np.random.RandomState(random_state)

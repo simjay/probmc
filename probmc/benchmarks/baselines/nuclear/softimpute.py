@@ -12,7 +12,6 @@ import os
 from typing import Any
 
 import numpy as np
-
 from fancyimpute import SoftImpute
 
 from probmc.benchmarks.baselines.base import Baseline
@@ -60,14 +59,14 @@ class SoftImputeBaseline(Baseline):
             if k not in ("random_state", "max_rank")
         }
         self.softimpute_model = SoftImpute(
-            max_iters=self.max_iters,
-            max_rank=self.rank,
-            verbose=False,
-            **params
+            max_iters=self.max_iters, max_rank=self.rank, verbose=False, **params
         )
         # Suppress verbose logging from fancyimpute.SoftImpute
-        with open(os.devnull, 'w') as devnull:
-            with contextlib.redirect_stdout(devnull), contextlib.redirect_stderr(devnull):
+        with open(os.devnull, "w") as devnull:
+            with (
+                contextlib.redirect_stdout(devnull),
+                contextlib.redirect_stderr(devnull),
+            ):
                 self.X_completed = self.softimpute_model.fit_transform(X_masked)
         self.is_fitted = True
 
@@ -93,4 +92,3 @@ class SoftImputeBaseline(Baseline):
     def method_name(self) -> str:
         """Return method name."""
         return "softimpute"
-

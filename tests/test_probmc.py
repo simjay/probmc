@@ -93,6 +93,7 @@ class TestProbMCModelFitPredict:
         assert np.isfinite(X_var).all()
         assert (X_var >= 0).all()  # Variance should be non-negative
 
+    @pytest.mark.research
     def test_probmc_sgd_fit_and_predict(self, synthetic_data_small, random_state):
         """Test core fit/predict cycle with SGD residual."""
         X_true, M = synthetic_data_small
@@ -133,10 +134,8 @@ class TestProbMCModelFitPredict:
         assert "layer1_rmse" in result.metrics
         assert np.isfinite(result.metrics["layer1_rmse"])
 
-    def test_predict_before_fit_raises_error(self, synthetic_data_small):
+    def test_predict_before_fit_raises_error(self):
         """Test that predict before fit raises error."""
-        X_true, M = synthetic_data_small
-        X_masked = apply_mask(X_true, M)
 
         model = ProbabilisticMatrixCompletion()
 
@@ -163,6 +162,7 @@ class TestStructureLearnerBasic:
         assert np.isfinite(X_pred).all()
 
 
+@pytest.mark.research
 class TestResidualLearnerBasic:
     """Tests for basic residual learner functionality."""
 
@@ -173,7 +173,9 @@ class TestResidualLearnerBasic:
 
         R = X_masked.copy()
 
-        learner = SGDResidualLearner(rank=3, max_iter=20, lr=0.01, random_state=random_state)
+        learner = SGDResidualLearner(
+            rank=3, max_iter=20, lr=0.01, random_state=random_state
+        )
         learner.fit(R, M)
 
         assert learner.is_fitted
@@ -183,14 +185,18 @@ class TestResidualLearnerBasic:
         assert X_pred.shape == X_true.shape
         assert np.isfinite(X_pred).all()
 
-    def test_sgd_residual_learner_reduces_loss(self, synthetic_data_small, random_state):
+    def test_sgd_residual_learner_reduces_loss(
+        self, synthetic_data_small, random_state
+    ):
         """Test that SGD residual learner actually reduces reconstruction error."""
         X_true, M = synthetic_data_small
         X_masked = apply_mask(X_true, M)
 
         R = X_masked.copy()
 
-        learner = SGDResidualLearner(rank=3, max_iter=50, lr=0.01, random_state=random_state)
+        learner = SGDResidualLearner(
+            rank=3, max_iter=50, lr=0.01, random_state=random_state
+        )
         learner.fit(R, M)
 
         X_pred = learner.predict()
@@ -219,7 +225,6 @@ class TestMetricsBasic:
         assert mae >= 0.0
 
 
-
 # =============================================================================
 # Unit tests -- individual layer persistence
 # =============================================================================
@@ -228,11 +233,11 @@ class TestMetricsBasic:
 class TestStructureLearnerPersistence:
     """Pickle roundtrip tests for each structure learner."""
 
-    def test_pickle_linear(self, coat_dataset, tmp_path):
+    def test_pickle_linear(self, synthetic_data_small, tmp_path):
         """LinearStructureLearner survives pickle roundtrip."""
         import pickle
 
-        X, M = coat_dataset
+        X, M = synthetic_data_small
         learner = LinearStructureLearner()
         learner.fit(X, M, rank=5, random_state=42)
         pred_before = learner.predict()
@@ -249,12 +254,13 @@ class TestStructureLearnerPersistence:
 class TestResidualLearnerPersistence:
     """Pickle roundtrip tests for each residual learner."""
 
-    def test_pickle_iterative_svd(self, coat_dataset, tmp_path):
+    def test_pickle_iterative_svd(self, synthetic_data_small, tmp_path):
         """IterativeSVDResidualLearner survives pickle roundtrip."""
         import pickle
+
         from probmc.core.residual import IterativeSVDResidualLearner
 
-        X, M = coat_dataset
+        X, M = synthetic_data_small
         learner = IterativeSVDResidualLearner(rank=5, max_iter=5)
         learner.fit(X, M)
         pred_before = learner.predict()
@@ -267,11 +273,12 @@ class TestResidualLearnerPersistence:
 
         np.testing.assert_allclose(pred_before, loaded.predict())
 
-    def test_pickle_sgd(self, coat_dataset, tmp_path):
+    @pytest.mark.research
+    def test_pickle_sgd(self, synthetic_data_small, tmp_path):
         """SGDResidualLearner survives pickle roundtrip."""
         import pickle
 
-        X, M = coat_dataset
+        X, M = synthetic_data_small
         learner = SGDResidualLearner(rank=5, max_iter=20, lr=0.01, random_state=42)
         learner.fit(X, M)
         pred_before = learner.predict()
@@ -285,7 +292,6 @@ class TestResidualLearnerPersistence:
         np.testing.assert_allclose(pred_before, loaded.predict())
 
 
-
 # =============================================================================
 # Integration tests -- full model persistence
 # =============================================================================
@@ -294,9 +300,9 @@ class TestResidualLearnerPersistence:
 class TestModelPersistence:
     """Save/load roundtrip tests for full PMC model with all combos."""
 
-    def test_save_load_linear_itersvd(self, coat_dataset, tmp_path):
+    def test_save_load_linear_itersvd(self, synthetic_data_small, tmp_path):
         """Linear + IterativeSVD, no variance."""
-        X, M = coat_dataset
+        X, M = synthetic_data_small
         model = ProbabilisticMatrixCompletion(
             structure_method="linear",
             residual_method="iterative_svd",
@@ -309,13 +315,13 @@ class TestModelPersistence:
         model.save(path)
         loaded = ProbabilisticMatrixCompletion.load(path)
 
-        np.testing.assert_allclose(
-            model.predict(), loaded.predict()
-        )
+        np.testing.assert_allclose(model.predict(), loaded.predict())
 
-    def test_save_load_linear_itersvd_with_variance(self, coat_dataset, tmp_path):
+    def test_save_load_linear_itersvd_with_variance(
+        self, synthetic_data_small, tmp_path
+    ):
         """Linear + IterativeSVD, with variance and conformal scores."""
-        X, M = coat_dataset
+        X, M = synthetic_data_small
         model = ProbabilisticMatrixCompletion(
             structure_method="linear",
             residual_method="iterative_svd",
@@ -328,15 +334,9 @@ class TestModelPersistence:
         model.save(path)
         loaded = ProbabilisticMatrixCompletion.load(path)
 
-        np.testing.assert_allclose(
-            model.predict(), loaded.predict()
-        )
-        np.testing.assert_allclose(
-            model.get_variance(), loaded.get_variance()
-        )
-        np.testing.assert_allclose(
-            model.calibrator.scores, loaded.calibrator.scores
-        )
+        np.testing.assert_allclose(model.predict(), loaded.predict())
+        np.testing.assert_allclose(model.get_variance(), loaded.get_variance())
+        np.testing.assert_allclose(model.calibrator.scores, loaded.calibrator.scores)
 
 
 # =============================================================================
@@ -365,7 +365,9 @@ class TestConformalCalibration:
         finite_scores = scores[np.isfinite(scores)]
         assert len(finite_scores) > 0
 
-    def test_variance_estimation_produces_valid_output(self, synthetic_data_small, random_state):
+    def test_variance_estimation_produces_valid_output(
+        self, synthetic_data_small, random_state
+    ):
         """Variance estimates should be finite, non-negative, and correctly shaped."""
         X_true, M = synthetic_data_small
         X_masked = apply_mask(X_true, M)

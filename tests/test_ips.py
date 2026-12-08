@@ -14,6 +14,7 @@ Covers:
 import numpy as np
 import pytest
 
+from probmc.core.model import ProbabilisticMatrixCompletion
 from probmc.core.propensity import (
     compute_snips_weights,
     estimate_propensities,
@@ -26,13 +27,12 @@ from probmc.core.structure import (
     LinearStructureLearner,
     StructureLearner,
 )
-from probmc.core.model import ProbabilisticMatrixCompletion
 from probmc.core.uncertainty import weighted_quantile
-
 
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
+
 
 @pytest.fixture
 def mnar_data():
@@ -57,6 +57,7 @@ def mnar_data():
 # ---------------------------------------------------------------------------
 # Part 1: Propensity estimation (marginal)
 # ---------------------------------------------------------------------------
+
 
 class TestPropensityEstimation:
 
@@ -106,6 +107,7 @@ class TestPropensityEstimation:
 # Part 1b: SNIPS weights
 # ---------------------------------------------------------------------------
 
+
 class TestSNIPSWeights:
 
     def test_shape_preserved(self):
@@ -134,6 +136,7 @@ class TestSNIPSWeights:
 # ---------------------------------------------------------------------------
 # Part 2: LinearStructureLearner with ips_weighted=True
 # ---------------------------------------------------------------------------
+
 
 class TestLinearStructureLearnerIPS:
 
@@ -192,6 +195,7 @@ class TestLinearStructureLearnerIPS:
 # Part 2b: Residual learners with sample_weights
 # ---------------------------------------------------------------------------
 
+
 class TestIterativeSVDWithWeights:
 
     def test_fit_predict_without_weights(self, mnar_data):
@@ -223,6 +227,7 @@ class TestIterativeSVDWithWeights:
         assert not np.allclose(l_plain.predict(), l_ips.predict())
 
 
+@pytest.mark.research
 class TestSGDWithWeights:
 
     def test_fit_predict_without_weights(self, mnar_data):
@@ -247,6 +252,7 @@ class TestSGDWithWeights:
 # Part 2c: Full model with ips_weighted=True
 # ---------------------------------------------------------------------------
 
+
 class TestIPSWeightedModel:
 
     def test_ips_weighted_iterative_svd(self, mnar_data):
@@ -264,6 +270,7 @@ class TestIPSWeightedModel:
         assert pred.shape == X.shape
         assert np.all(np.isfinite(pred))
 
+    @pytest.mark.research
     def test_ips_weighted_sgd(self, mnar_data):
         """ips_weighted=True + sgd should work end-to-end."""
         X, M, _ = mnar_data
@@ -332,6 +339,7 @@ class TestIPSWeightedModel:
 # Part 3: Weighted conformal quantile
 # ---------------------------------------------------------------------------
 
+
 class TestWeightedQuantile:
 
     def test_uniform_weights_matches_percentile(self):
@@ -363,6 +371,7 @@ class TestWeightedQuantile:
 # ---------------------------------------------------------------------------
 # Part 4: Auto-weighted conformal from ips_weighted
 # ---------------------------------------------------------------------------
+
 
 class TestAutoWeightedConformal:
 
@@ -434,6 +443,8 @@ class TestNoWeightsForNonIPS:
 # Part 5: MF-IPS baseline
 # ---------------------------------------------------------------------------
 
+
+@pytest.mark.research
 class TestMFIPSBaseline:
 
     def test_fit_predict(self, mnar_data):

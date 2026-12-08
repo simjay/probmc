@@ -47,6 +47,7 @@ SEED = 42
 # Dataset loading
 # ---------------------------------------------------------------------------
 
+
 def load_movielens():
     """MCAR MovieLens 1M — random 80/20 train/eval split."""
     from probmc.benchmarks.benchmark import Benchmark
@@ -115,6 +116,7 @@ def prepare_splits(dataset_name):
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _conformal_scores(X_true, X_pred, X_var, mask):
     """Compute |error| / std on mask entries."""
     obs = mask == 1
@@ -132,6 +134,7 @@ def _variance_stats(X_var, mask):
 # ---------------------------------------------------------------------------
 # PMC
 # ---------------------------------------------------------------------------
+
 
 def run_pmc(X, train_mask, eval_mask, M_train, M_val, ips=False):
     result = {}
@@ -192,7 +195,9 @@ def run_pmc(X, train_mask, eval_mask, M_train, M_val, ips=False):
     )
     t_conf = time.time() - t0
     result["layer3_2"] = {
-        "cal_err": cal_err_c, "cov95": cov95_c, "time": t_conf,
+        "cal_err": cal_err_c,
+        "cov95": cov95_c,
+        "time": t_conf,
         "n_scores": len(scores),
         "scores_finite": bool(np.all(np.isfinite(scores))),
         "scores_positive": bool(np.all(scores >= 0)),
@@ -203,6 +208,7 @@ def run_pmc(X, train_mask, eval_mask, M_train, M_val, ips=False):
 # ---------------------------------------------------------------------------
 # Baselines (PMF, BPMF)
 # ---------------------------------------------------------------------------
+
 
 def run_baseline(cls, kwargs, X, train_mask, eval_mask, M_train, M_val):
     result = {}
@@ -247,7 +253,9 @@ def run_baseline(cls, kwargs, X, train_mask, eval_mask, M_train, M_val):
     )
     t_conf = time.time() - t0
     result["layer3_2"] = {
-        "cal_err": cal_err_c, "cov95": cov95_c, "time": t_conf,
+        "cal_err": cal_err_c,
+        "cov95": cov95_c,
+        "time": t_conf,
         "n_scores": len(scores),
         "scores_finite": bool(np.all(np.isfinite(scores))),
         "scores_positive": bool(np.all(scores >= 0)),
@@ -356,6 +364,7 @@ def run_sanity_checks(all_results, dataset_label):
 # Run one dataset
 # ---------------------------------------------------------------------------
 
+
 def run_dataset(dataset_name):
     label, _, use_ips = DATASETS[dataset_name]
     X, train_mask, eval_mask, M_train, M_val = prepare_splits(dataset_name)
@@ -364,27 +373,43 @@ def run_dataset(dataset_name):
     all_results = {}
 
     print(f"\nRunning {pmc_label}...")
-    all_results[pmc_label] = run_pmc(X, train_mask, eval_mask, M_train, M_val, ips=use_ips)
-    print(f"  done ({all_results[pmc_label]['layer1']['time']:.1f}s pred, "
-          f"{all_results[pmc_label]['layer2']['time']:.1f}s var)")
+    all_results[pmc_label] = run_pmc(
+        X, train_mask, eval_mask, M_train, M_val, ips=use_ips
+    )
+    print(
+        f"  done ({all_results[pmc_label]['layer1']['time']:.1f}s pred, "
+        f"{all_results[pmc_label]['layer2']['time']:.1f}s var)"
+    )
 
     print("Running PMF...")
     all_results["PMF"] = run_baseline(
         PMFBaseline,
         {"rank": 10, "max_iter": 300, "learning_rate": 0.005, "lambda_reg": 0.01},
-        X, train_mask, eval_mask, M_train, M_val,
+        X,
+        train_mask,
+        eval_mask,
+        M_train,
+        M_val,
     )
-    print(f"  done ({all_results['PMF']['layer1']['time']:.1f}s pred, "
-          f"{all_results['PMF']['layer2']['time']:.1f}s var)")
+    print(
+        f"  done ({all_results['PMF']['layer1']['time']:.1f}s pred, "
+        f"{all_results['PMF']['layer2']['time']:.1f}s var)"
+    )
 
     print("Running BPMF...")
     all_results["BPMF"] = run_baseline(
         BPMFBaseline,
         {"rank": 10, "burnin": 50, "nsamples": 50},
-        X, train_mask, eval_mask, M_train, M_val,
+        X,
+        train_mask,
+        eval_mask,
+        M_train,
+        M_val,
     )
-    print(f"  done ({all_results['BPMF']['layer1']['time']:.1f}s pred, "
-          f"{all_results['BPMF']['layer2']['time']:.1f}s var)")
+    print(
+        f"  done ({all_results['BPMF']['layer1']['time']:.1f}s pred, "
+        f"{all_results['BPMF']['layer2']['time']:.1f}s var)"
+    )
 
     print_results(all_results, label)
     return run_sanity_checks(all_results, label)
@@ -393,6 +418,7 @@ def run_dataset(dataset_name):
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
+
 
 def main():
     args = sys.argv[1:] or ["movielens"]
@@ -404,7 +430,7 @@ def main():
     all_ok = True
     for name in args:
         print("\n" + "=" * 70)
-        print(f"Three-Layer Smoke Test: PMC vs PMF vs BPMF")
+        print("Three-Layer Smoke Test: PMC vs PMF vs BPMF")
         print("=" * 70)
         ok = run_dataset(name)
         all_ok = all_ok and ok

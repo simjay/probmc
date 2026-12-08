@@ -105,7 +105,9 @@ class PMFBaseline(Baseline):
         self.is_fitted = True
         return self
 
-    def predict(self, X: np.ndarray, M: np.ndarray, eval_mask: Any = None, **kwargs: Any) -> np.ndarray:
+    def predict(
+        self, X: np.ndarray, M: np.ndarray, eval_mask: Any = None, **kwargs: Any
+    ) -> np.ndarray:
         """
         Predict missing values.
 

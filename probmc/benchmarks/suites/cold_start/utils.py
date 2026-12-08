@@ -92,7 +92,6 @@ def create_cold_user_split(
         Tuple of (X, train_mask, test_mask)
     """
     rng = np.random.RandomState(random_state)
-    n_rows = M.shape[0]
 
     user_obs_counts = M.sum(axis=1)
     warm_users = np.where(user_obs_counts >= min_train_obs)[0]
@@ -141,7 +140,6 @@ def create_cold_item_split(
         Tuple of (X, train_mask, test_mask)
     """
     rng = np.random.RandomState(random_state)
-    n_cols = M.shape[1]
 
     item_obs_counts = M.sum(axis=0)
     warm_items = np.where(item_obs_counts >= min_train_obs)[0]

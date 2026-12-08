@@ -18,10 +18,10 @@ from typing import Optional, Tuple
 import numpy as np
 from scipy.stats import norm
 
-
 # ---------------------------------------------------------------------------
 # Pure helper functions
 # ---------------------------------------------------------------------------
+
 
 def compute_conformal_scores(
     X_true: np.ndarray,
@@ -75,6 +75,7 @@ def weighted_quantile(
 # ---------------------------------------------------------------------------
 # Calibrator abstraction
 # ---------------------------------------------------------------------------
+
 
 class Calibrator(ABC):
     """Computes the quantile q for prediction intervals X_pred +/- q * std."""

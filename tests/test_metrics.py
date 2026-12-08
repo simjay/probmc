@@ -1,7 +1,6 @@
 """Tests for core metrics (Phase 4)."""
 
 import numpy as np
-import pytest
 
 from probmc.core.metrics import (
     bootstrap_ci,
@@ -50,5 +49,3 @@ def test_bootstrap_ci():
 def test_bootstrap_ci_empty():
     lo, hi = bootstrap_ci(np.array([]))
     assert np.isnan(lo) and np.isnan(hi)
-
-
