@@ -1,61 +1,100 @@
-ProbMC
-======
+Probabilistic matrix completion
+===============================
 
-ProbMC estimates missing entries in a numeric matrix. It fits a structural
-model and a residual model, and can estimate uncertainty for each prediction.
+.. container:: introduction
+
+   Estimate missing entries in a numeric matrix with Python. ProbMC learns
+   structure and residual variation from the observed values and can estimate
+   uncertainty for each prediction.
+
+   :ref:`Installation <installation>` · :ref:`Run the quickstart <quickstart>`
+
+.. raw:: html
+
+   <figure class="matrix-figure" aria-labelledby="matrix-caption">
+     <figcaption id="matrix-caption">A missing rating <span>4 users × 3 items</span></figcaption>
+     <table aria-label="Ratings from the quickstart. User 1, item C is estimated.">
+       <thead><tr><td></td><th scope="col">Item A</th><th scope="col">Item B</th><th scope="col">Item C</th></tr></thead>
+       <tbody>
+         <tr><th scope="row">User 1</th><td>4</td><td>3</td><td class="estimated" aria-label="2.02, predicted">2.02</td></tr>
+         <tr><th scope="row">User 2</th><td>3</td><td>2</td><td>1</td></tr>
+         <tr><th scope="row">User 3</th><td>5</td><td>4</td><td>2</td></tr>
+         <tr><th scope="row">User 4</th><td>2</td><td>1</td><td>1</td></tr>
+       </tbody>
+     </table>
+     <p class="matrix-key"><span aria-hidden="true"></span>Predicted by the quickstart</p>
+   </figure>
+
+.. _installation:
 
 Installation
 ------------
 
-Use Python 3.11 or 3.12. To install the core library and the command-line tool,
-run the following in a virtual environment.
+In a virtual environment with **Python 3.11 or 3.12**, install the package
+and command-line tool.
 
-.. code-block:: console
+.. code-block:: bash
 
-   $ python -m pip install probmc
+   python -m pip install probmc
 
 For the SGD learner and research baselines, install ``probmc[research]``.
-Some research dependencies compile native extensions and require a C++ compiler.
+Some research dependencies require a C++ compiler.
+
+.. _quickstart:
 
 Quickstart
 ----------
 
-Here each row represents a user and each column an item. A mask marks
-observed ratings with 1 and missing ratings with 0. The zero in the ratings
-matrix is a placeholder for the missing entry.
+Estimate the missing rating for user 1 and item C. Each row represents one
+user. The observation mask tells the model which entries it can learn from.
 
-.. doctest::
+.. testcode::
 
-   >>> import numpy as np
-   >>> from probmc import ProbabilisticMatrixCompletion
-   >>> ratings = np.array([[4., 3., 0.], [3., 2., 1.], [5., 4., 2.], [2., 1., 1.]])
-   >>> observed = np.ones_like(ratings, dtype=int)
-   >>> observed[0, 2] = 0
-   >>> model = ProbabilisticMatrixCompletion(
-   ...     residual_params={"iterative_svd": {"rank": 2}}, random_state=42
-   ... )
-   >>> _ = model.fit(ratings, observed)
-   >>> predictions = model.predict()
-   >>> predictions.shape
-   (4, 3)
-   >>> bool(np.isfinite(predictions[0, 2]))
-   True
+   import numpy as np
+   from probmc import ProbabilisticMatrixCompletion
+
+   ratings = np.array([
+       [4., 3., 0.],
+       [3., 2., 1.],
+       [5., 4., 2.],
+       [2., 1., 1.],
+   ])
+   observed = np.ones_like(ratings, dtype=int)
+   observed[0, 2] = 0  # The zero in ratings is a placeholder.
+
+Fit the model to the observed entries, then read the prediction at the
+same row and column.
+
+.. testcode::
+
+   model = ProbabilisticMatrixCompletion(
+       residual_params={"iterative_svd": {"rank": 2}},
+       random_state=42,
+   )
+   model.fit(ratings, observed)
+   print(f"{model.predict()[0, 2]:.2f}")
+
+.. testoutput::
+
+   2.02
+
+.. _command-line:
 
 Command line
 ------------
 
-For a CSV with a header row, leave missing ratings blank. Use at least ten
-columns for the CLI's default rank of ten. For NumPy files, supply the binary
-mask as a second file.
+Use :doc:`the CLI <cli>` to fill a CSV or NumPy matrix and save the result.
 
-.. code-block:: console
-
-   $ probmc fill ratings.csv --output filled.csv
-   $ probmc get-variance ratings.npy --mask observed.npy --output variance.npy
-   $ probmc benchmark --help
+.. _python-api:
 
 Python API
 ----------
 
-.. autoclass:: probmc.ProbabilisticMatrixCompletion
-   :members: fit, predict, get_variance, get_confidence_interval, save, load
+See :doc:`the model reference <api>` for fitting, prediction, variance
+estimates, confidence intervals, and model persistence.
+
+.. toctree::
+   :hidden:
+
+   cli
+   api
