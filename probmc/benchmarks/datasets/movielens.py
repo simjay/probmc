@@ -34,7 +34,9 @@ def locate_movielens(
     data_dir_path = Path(data_dir)
 
     if size not in ["100k", "1m", "10m", "20m"]:
-        raise ValueError(f"Unknown size: {size}. Available: ['100k', '1m', '10m', '20m']")
+        raise ValueError(
+            f"Unknown size: {size}. Available: ['100k', '1m', '10m', '20m']"
+        )
 
     # Map size parameter to actual directory names
     size_to_dir = {

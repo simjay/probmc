@@ -1,0 +1,6 @@
+[flake8]
+max-line-length = 88
+# Black controls wrapping and allows long strings, comments and URLs.
+extend-ignore = E203,E501
+per-file-ignores =
+    probmc/benchmarks/misc/*.py:E402

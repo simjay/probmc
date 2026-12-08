@@ -41,25 +41,27 @@ def build_baseline_experiments(
 
     extra_params can include runtime (test_mask, estimate_variance) and metadata
     (missingness_type, corruption_type, corruption_ratio) for labeling/grouping.
-    
+
     Args:
         baseline_methods: List of baseline method names
         config: Full benchmark configuration
         dataset: Tuple of (X, M) where X is data matrix and M is mask
         **extra_params: Additional parameters to add to each experiment
-    
+
     Returns:
         List of experiment configuration dictionaries
     """
     experiments = []
     for method in baseline_methods:
         method_params = get_baseline_params(config, method)
-        experiments.append({
-            "method": method,
-            "dataset": dataset,
-            **method_params,
-            **extra_params,
-        })
+        experiments.append(
+            {
+                "method": method,
+                "dataset": dataset,
+                **method_params,
+                **extra_params,
+            }
+        )
     return experiments
 
 

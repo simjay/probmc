@@ -90,8 +90,7 @@ def load_yahoo_r3(
             M[user_idx, item_idx] = 1
 
         print(
-            f"Loaded Yahoo R3 train: {X.shape}, "
-            f"sparsity: {1 - M.sum()/M.size:.2%}"
+            f"Loaded Yahoo R3 train: {X.shape}, " f"sparsity: {1 - M.sum()/M.size:.2%}"
         )
 
     elif split == "test":
@@ -106,8 +105,7 @@ def load_yahoo_r3(
             M[user_idx, item_idx] = 1
 
         print(
-            f"Loaded Yahoo R3 test: {X.shape}, "
-            f"sparsity: {1 - M.sum()/M.size:.2%}"
+            f"Loaded Yahoo R3 test: {X.shape}, " f"sparsity: {1 - M.sum()/M.size:.2%}"
         )
 
     else:  # combined

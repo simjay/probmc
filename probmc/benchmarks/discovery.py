@@ -55,5 +55,3 @@ def get_config_for_benchmark(
         f"Benchmark type '{benchmark_type}' not found in any config. "
         f"Available: {get_benchmark_types()}"
     )
-
-

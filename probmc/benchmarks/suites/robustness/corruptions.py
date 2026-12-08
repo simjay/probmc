@@ -52,7 +52,7 @@ def inject_corruption(
     non_corrupt_mask = observed_mask.copy()
     non_corrupt_mask[corrupt_rows, corrupt_cols] = False
     non_corrupt_values = X[non_corrupt_mask]
-    
+
     if len(non_corrupt_values) > 0:
         mean_val = np.mean(non_corrupt_values)
         std_val = np.std(non_corrupt_values)

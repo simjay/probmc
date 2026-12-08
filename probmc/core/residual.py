@@ -7,7 +7,6 @@ from typing import Any, Optional
 import numpy as np
 import pandas as pd
 from sklearn.decomposition import TruncatedSVD
-from surprise import SVD, Dataset, Reader
 
 from probmc.core.utils import validate_inputs
 
@@ -27,7 +26,9 @@ class ResidualLearner:
     approximation targets the debiased population distribution.
     """
 
-    def __init__(self, method: str = "iterative_svd", rank: int = 10, **kwargs: Any) -> None:
+    def __init__(
+        self, method: str = "iterative_svd", rank: int = 10, **kwargs: Any
+    ) -> None:
         """
         Initialize residual learner.
 
@@ -196,16 +197,20 @@ class SGDResidualLearner(ResidualLearner):
 
     def _fit_surprise(self, X: np.ndarray, M: np.ndarray) -> "SGDResidualLearner":
         """Unweighted path using Surprise's Cython-optimized SVD."""
+        from surprise import SVD, Dataset, Reader
+
         n_rows, n_cols = X.shape
 
         obs_rows, obs_cols = np.where(M == 1)
         ratings = X[obs_rows, obs_cols].astype(np.float64)
 
-        df = pd.DataFrame({
-            "user": obs_rows,
-            "item": obs_cols,
-            "rating": ratings,
-        })
+        df = pd.DataFrame(
+            {
+                "user": obs_rows,
+                "item": obs_cols,
+                "rating": ratings,
+            }
+        )
 
         rating_min = float(ratings.min()) if len(ratings) > 0 else -10.0
         rating_max = float(ratings.max()) if len(ratings) > 0 else 10.0
@@ -275,9 +280,7 @@ class SGDResidualLearner(ResidualLearner):
 
         if self.biased:
             mu_init = float(np.mean(ratings))
-            global_bias = nn.Parameter(
-                torch.tensor([mu_init], dtype=torch.float32)
-            )
+            global_bias = nn.Parameter(torch.tensor([mu_init], dtype=torch.float32))
             user_bias = nn.Embedding(n_rows, 1)
             item_bias = nn.Embedding(n_cols, 1)
             nn.init.zeros_(user_bias.weight)
@@ -325,8 +328,12 @@ class SGDResidualLearner(ResidualLearner):
             self.V = item_emb.weight.numpy().copy()
             if self.biased and global_bias is not None:
                 self._global_mean = float(global_bias.detach().cpu().numpy()[0])
-                self._b_user = user_bias.weight.detach().cpu().numpy().reshape(-1).copy()
-                self._b_item = item_bias.weight.detach().cpu().numpy().reshape(-1).copy()
+                self._b_user = (
+                    user_bias.weight.detach().cpu().numpy().reshape(-1).copy()
+                )
+                self._b_item = (
+                    item_bias.weight.detach().cpu().numpy().reshape(-1).copy()
+                )
 
         self.is_fitted = True
         return self

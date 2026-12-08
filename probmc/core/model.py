@@ -207,7 +207,7 @@ class ProbabilisticMatrixCompletion:
 
     def _fit_ex2_pipeline(self, X_norm: np.ndarray, M_train: np.ndarray) -> None:
         """Train the E[X^2] pipeline on the given mask."""
-        X2 = X_norm ** 2
+        X2 = X_norm**2
         rank = self._get_rank()
         self.structure_learner_ex2.fit(X2, M_train, rank, self.random_state)
         W2 = self._get_propensity_weights(self.structure_learner_ex2)
@@ -215,7 +215,9 @@ class ProbabilisticMatrixCompletion:
         residuals_ex2 = X2 - X2_struct
         self.residual_learner_ex2.fit(residuals_ex2, M_train, sample_weights=W2)
 
-    def _fit_variance(self, X_norm: np.ndarray, M_train: np.ndarray, M_val: np.ndarray) -> None:
+    def _fit_variance(
+        self, X_norm: np.ndarray, M_train: np.ndarray, M_val: np.ndarray
+    ) -> None:
         """
         Fit the E[X^2] variance model and compute conformal scores (holdout).
 
@@ -225,11 +227,15 @@ class ProbabilisticMatrixCompletion:
         E_X = self.structure_learner_ex.predict() + self.residual_learner_ex.predict()
 
         self._fit_ex2_pipeline(X_norm, M_train)
-        E_X2 = self.structure_learner_ex2.predict() + self.residual_learner_ex2.predict()
+        E_X2 = (
+            self.structure_learner_ex2.predict() + self.residual_learner_ex2.predict()
+        )
 
         W = self._get_propensity_weights(self.structure_learner_ex)
         scores, weights = compute_conformal_scores(X_norm, E_X, E_X2, M_val, W=W)
-        self.calibrator = ConformalCalibrator(scores, weights, calibration_method="holdout")
+        self.calibrator = ConformalCalibrator(
+            scores, weights, calibration_method="holdout"
+        )
         self.has_variance = True
 
     def _fit_variance_cv(self, X_norm: np.ndarray, M: np.ndarray) -> None:
@@ -262,7 +268,7 @@ class ProbabilisticMatrixCompletion:
             rl_ex.fit(X_norm - X_struct, fold_train_mask, sample_weights=W_fold)
             E_X = X_struct + rl_ex.predict()
 
-            X2 = X_norm ** 2
+            X2 = X_norm**2
             sl_ex2.fit(X2, fold_train_mask, rank, self.random_state)
             W2_fold = self._get_propensity_weights(sl_ex2)
             X2_struct = sl_ex2.predict()
@@ -325,7 +331,7 @@ class ProbabilisticMatrixCompletion:
         X_residual_ex2 = self.residual_learner_ex2.predict()
         E_X2 = X_struct_ex2 + X_residual_ex2
 
-        variance = np.maximum(E_X2 - (E_X ** 2), 0.0)
+        variance = np.maximum(E_X2 - (E_X**2), 0.0)
 
         if self.normalize and self.normalization_params is not None:
             variance *= self.normalization_params["std"] ** 2

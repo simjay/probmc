@@ -4,14 +4,14 @@ from typing import Any, Dict, List, Tuple
 
 import numpy as np
 
-from probmc.benchmarks.suites.common import (
-    build_all_probmc_experiments,
-    build_baseline_experiments,
-)
 from probmc.benchmarks.suites.cold_start.utils import (
     create_cold_item_split,
     create_cold_user_split,
     create_k_shot_split,
+)
+from probmc.benchmarks.suites.common import (
+    build_all_probmc_experiments,
+    build_baseline_experiments,
 )
 
 
@@ -67,9 +67,11 @@ def build_experiments(
     if estimate_variance:
         extra["estimate_variance"] = True
     experiments.extend(
-        build_baseline_experiments(
-            baseline_methods, config, split_dataset, **extra
+        build_baseline_experiments(baseline_methods, config, split_dataset, **extra)
+    )
+    experiments.extend(
+        build_all_probmc_experiments(
+            benchmark_config, split_dataset, config=config, **extra
         )
     )
-    experiments.extend(build_all_probmc_experiments(benchmark_config, split_dataset, config=config, **extra))
     return experiments

@@ -32,7 +32,8 @@ def build_experiments(
 
     for corruption_ratio in corruption_ratios:
         X_corrupted, _ = inject_corruption(
-            X_original.copy(), M_original.copy(),
+            X_original.copy(),
+            M_original.copy(),
             corruption_ratio=corruption_ratio,
             corruption_type=corruption_type,
             random_state=random_state,
@@ -45,13 +46,17 @@ def build_experiments(
         }
         if estimate_variance:
             extra["estimate_variance"] = True
-        experiments.extend(build_baseline_experiments(
-            baseline_methods,
-            config,
-            corrupted_dataset,
-            **extra,
-        ))
-        experiments.extend(build_all_probmc_experiments(
-            benchmark_config, corrupted_dataset, config=config, **extra
-        ))
+        experiments.extend(
+            build_baseline_experiments(
+                baseline_methods,
+                config,
+                corrupted_dataset,
+                **extra,
+            )
+        )
+        experiments.extend(
+            build_all_probmc_experiments(
+                benchmark_config, corrupted_dataset, config=config, **extra
+            )
+        )
     return experiments

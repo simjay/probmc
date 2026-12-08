@@ -19,8 +19,12 @@ from probmc.benchmarks.experiment import Experiment, ExperimentResult
 
 # Metadata keys used for grouping in comparison DataFrame (must match Experiment metadata extract)
 _METADATA_GROUP_COLS = [
-    "category", "ablation_type", "pattern",
-    "missingness_type", "corruption_type", "corruption_ratio",
+    "category",
+    "ablation_type",
+    "pattern",
+    "missingness_type",
+    "corruption_type",
+    "corruption_ratio",
 ]
 
 
@@ -91,7 +95,6 @@ class Benchmark:
         print(result.comparison)
     """
 
-
     def __init__(
         self,
         name: str,
@@ -133,9 +136,7 @@ class Benchmark:
         for exp_config in self.experiments:
             exp0 = Experiment.from_config(exp_config, random_state=self.random_state)
             display_name = exp0.name
-            with tqdm(
-                total=self.n_repeats, desc=display_name, unit="repeat"
-            ) as pbar:
+            with tqdm(total=self.n_repeats, desc=display_name, unit="repeat") as pbar:
                 for repeat_idx in range(self.n_repeats):
                     exp_random_state = self.random_state + repeat_idx
                     exp = Experiment.from_config(
@@ -181,9 +182,7 @@ class Benchmark:
 
         return result
 
-    def _create_comparison_df(
-        self, results: List[ExperimentResult]
-    ) -> pd.DataFrame:
+    def _create_comparison_df(self, results: List[ExperimentResult]) -> pd.DataFrame:
         """
         Create comparison DataFrame with aggregated metrics.
 
@@ -276,7 +275,9 @@ class Benchmark:
         if cal_col in comparison_df.columns:
             best_idx = comparison_df[cal_col].idxmin()
             stats["best_layer3_2_cal_err"] = float(comparison_df.loc[best_idx, cal_col])
-            stats["best_method_layer3_2_cal_err"] = comparison_df.loc[best_idx, "method"]
+            stats["best_method_layer3_2_cal_err"] = comparison_df.loc[
+                best_idx, "method"
+            ]
 
         # Compute PMC vs baseline improvement on Layer 1 RMSE
         rmse_col = "layer1_rmse_mean"
@@ -328,20 +329,23 @@ class Benchmark:
             Tuple of (X, M) where X is the ratings matrix and M is the binary mask
         """
         dataset_type = dataset_config.get("type")
-        
+
         if dataset_type == "movielens":
             from probmc.benchmarks.datasets import load_movielens
+
             return load_movielens(dataset_config["name"])
-        
+
         elif dataset_type == "coat":
             from probmc.benchmarks.datasets import load_coat_combined
+
             return load_coat_combined()
-        
+
         elif dataset_type == "yahoo_r3":
             from probmc.benchmarks.datasets import load_yahoo_r3
+
             split = dataset_config.get("split", "combined")
             return load_yahoo_r3(split=split)
-        
+
         else:
             raise ValueError(f"Unknown dataset type: '{dataset_type}'")
 
@@ -365,10 +369,12 @@ class Benchmark:
 
         if dataset_type == "coat":
             from probmc.benchmarks.datasets import load_coat
+
             return load_coat()
 
         elif dataset_type == "yahoo_r3":
             from probmc.benchmarks.datasets import load_yahoo_r3_train_test
+
             return load_yahoo_r3_train_test()
 
         else:
@@ -419,6 +425,7 @@ class Benchmark:
 
         # Build experiments via suite module (dynamic dispatch)
         import importlib
+
         mod = importlib.import_module(f"probmc.benchmarks.suites.{suite}")
         experiments = mod.build_experiments(
             benchmark_config, config, dataset, random_state
@@ -430,4 +437,3 @@ class Benchmark:
             n_repeats=n_repeats,
             random_state=random_state,
         )
-

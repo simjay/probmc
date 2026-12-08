@@ -9,7 +9,6 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-
 from surprise import NMF, Dataset, Reader
 
 from probmc.benchmarks.baselines.base import Baseline
@@ -58,11 +57,13 @@ class NMFBaseline(Baseline):
         """
         # Convert to surprise format using vectorized numpy
         obs_rows, obs_cols = np.where(M == 1)
-        df = pd.DataFrame({
-            "user": obs_rows,
-            "item": obs_cols,
-            "rating": X[obs_rows, obs_cols].astype(np.float64),
-        })
+        df = pd.DataFrame(
+            {
+                "user": obs_rows,
+                "item": obs_cols,
+                "rating": X[obs_rows, obs_cols].astype(np.float64),
+            }
+        )
 
         observed = X[M == 1]
         margin = (observed.max() - observed.min()) * 10
@@ -81,7 +82,9 @@ class NMFBaseline(Baseline):
         self.is_fitted = True
         return self
 
-    def predict(self, X: np.ndarray, M: np.ndarray, eval_mask: Any = None, **kwargs: Any) -> np.ndarray:
+    def predict(
+        self, X: np.ndarray, M: np.ndarray, eval_mask: Any = None, **kwargs: Any
+    ) -> np.ndarray:
         """
         Predict missing values.
 

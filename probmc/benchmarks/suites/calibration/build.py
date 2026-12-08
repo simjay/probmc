@@ -5,7 +5,6 @@ from typing import Any, Dict, List, Tuple
 import numpy as np
 
 from probmc.benchmarks.suites.common import get_probmc_configs
-from probmc.core import split_train_test
 
 
 def build_experiments(
@@ -21,9 +20,9 @@ def build_experiments(
     dataset_config = benchmark_config.get("dataset", {})
     dataset_type = dataset_config.get("type")
 
-    use_mnar_natural = (
-        missingness_type == "mnar"
-        and dataset_type in ("coat", "yahoo_r3")
+    use_mnar_natural = missingness_type == "mnar" and dataset_type in (
+        "coat",
+        "yahoo_r3",
     )
 
     extra = {"missingness_type": missingness_type, "category": "calibration"}

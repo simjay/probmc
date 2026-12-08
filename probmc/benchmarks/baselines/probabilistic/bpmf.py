@@ -98,8 +98,10 @@ class BPMFBaseline(Baseline):
                 save_name=os.path.join(tmpdir, "bpmf_save"),
             )
             # Suppress SMURFF's internal tqdm progress bar
-            with contextlib.redirect_stderr(io.StringIO()), \
-                 contextlib.redirect_stdout(io.StringIO()):
+            with (
+                contextlib.redirect_stderr(io.StringIO()),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
                 predictions = session.run()
 
         # Build prediction and variance matrices from SMURFF predictions

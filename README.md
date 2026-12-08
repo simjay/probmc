@@ -1,6 +1,6 @@
 # Probabilistic Matrix Completion (ProbMC)
 
-[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
+[![Python 3.11–3.12](https://img.shields.io/badge/python-3.11%20%7C%203.12-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 A flexible Python framework for matrix completion that separates deterministic structure from probabilistic variability and quantifies uncertainty in imputations.
@@ -10,7 +10,7 @@ A flexible Python framework for matrix completion that separates deterministic s
 ProbMC implements a two-layer approach to matrix completion:
 
 1. **Structured Pattern Learner**: Models deterministic relationships f(U_i, V_j) ≈ X_ij
-   - **Methods**: Linear regression, ALS (via `cmfrec`)
+   - **Methods**: Linear regression
 
 2. **Probabilistic Residual Learner**: Learns residuals ΔX = X - f(U,V) using probabilistic methods
    - **Methods**: Iterative SVD, Stochastic Gradient Descent (SGD)
@@ -18,15 +18,15 @@ ProbMC implements a two-layer approach to matrix completion:
 ## Installation
 
 ```bash
-git clone https://github.com/simjay/probmc.git
-cd probmc
+python -m pip install probmc
 
-# Core only (model, prediction, UQ)
-pip install -e .
-
-# Full install with benchmarks, baselines, and dev tools
-pip install -e ".[research]"
+# Optional SGD and research baselines
+python -m pip install "probmc[research]"
 ```
+
+[Installation, quickstart, CLI, and Python API](https://simjay.github.io/probmc/).
+
+From a source checkout, run `make install` for research and development tools.
 
 ### Download Datasets (research only)
 
@@ -103,9 +103,6 @@ model = ProbabilisticMatrixCompletion()
 
 # Linear + SGD
 model = ProbabilisticMatrixCompletion(residual_method='sgd')
-
-# ALS + Iterative SVD
-model = ProbabilisticMatrixCompletion(structure_method='als')
 
 # Custom rank
 model = ProbabilisticMatrixCompletion(

@@ -65,7 +65,7 @@ run:
 # Install package in development mode (with research extras for baselines/benchmarks)
 install:
 	@echo "Installing ProbMC in development mode..."
-	pip install -e ".[research]"
+	python -m pip install -e ".[research,dev,docs]"
 
 # Run tests (all or specific: make test TEST=configs)
 test:

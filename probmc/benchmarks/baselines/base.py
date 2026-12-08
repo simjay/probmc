@@ -99,4 +99,3 @@ class Baseline(ABC):
             this baseline does not support UQ.
         """
         return None
-

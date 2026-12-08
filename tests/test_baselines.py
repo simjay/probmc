@@ -7,17 +7,18 @@ and that UQ-capable baselines produce valid variance estimates.
 import numpy as np
 import pytest
 
-from probmc.benchmarks.baselines import Baseline, get_baseline_class, list_baselines
+from probmc.benchmarks.baselines import get_baseline_class, list_baselines
 from probmc.benchmarks.datasets import generate_synthetic_data
 from probmc.benchmarks.experiment import Experiment
+
+pytestmark = pytest.mark.research
 
 
 @pytest.fixture
 def test_data():
     """Small synthetic dataset for baseline testing."""
     return generate_synthetic_data(
-        n_rows=50, n_cols=30, rank=5,
-        missing_ratio=0.3, pattern="mcar", random_state=42
+        n_rows=50, n_cols=30, rank=5, missing_ratio=0.3, pattern="mcar", random_state=42
     )
 
 
@@ -88,9 +89,9 @@ def test_bpmf_uq(test_data):
     assert np.all(variance >= 0)
     assert np.all(np.isfinite(variance))
     # BPMF should have per-entry (heteroscedastic) variance -- not all identical
-    assert not np.all(variance == variance[0, 0]), (
-        "BPMF variance should be heteroscedastic (per-entry), not constant"
-    )
+    assert not np.all(
+        variance == variance[0, 0]
+    ), "BPMF variance should be heteroscedastic (per-entry), not constant"
 
 
 # ---------------------------------------------------------------------------
@@ -103,7 +104,13 @@ def test_uq_experiment_baseline_pmf(test_data):
     from probmc.benchmarks.experiment import Experiment
 
     X, M = test_data
-    config = {"method": "pmf", "dataset": (X, M), "rank": 5, "max_iter": 20, "estimate_variance": True}
+    config = {
+        "method": "pmf",
+        "dataset": (X, M),
+        "rank": 5,
+        "max_iter": 20,
+        "estimate_variance": True,
+    }
     exp = Experiment.from_config(config, random_state=42)
     result = exp.run(use_test_split=False)
 

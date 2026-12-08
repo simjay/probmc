@@ -9,7 +9,6 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-
 from cmfrec import CMF
 
 from probmc.benchmarks.baselines.base import Baseline
@@ -64,11 +63,13 @@ class ALSBaseline(Baseline):
 
         # Convert (X, M) to DataFrame using vectorized numpy
         obs_rows, obs_cols = np.where(M == 1)
-        ratings = pd.DataFrame({
-            "UserId": obs_rows,
-            "ItemId": obs_cols,
-            "Rating": X[obs_rows, obs_cols].astype(np.float64),
-        })
+        ratings = pd.DataFrame(
+            {
+                "UserId": obs_rows,
+                "ItemId": obs_cols,
+                "Rating": X[obs_rows, obs_cols].astype(np.float64),
+            }
+        )
 
         if len(ratings) == 0:
             raise ValueError("No observed values in the matrix")
@@ -77,9 +78,7 @@ class ALSBaseline(Baseline):
         ratings = ratings.copy()
 
         params = {
-            k: v
-            for k, v in self.params.items()
-            if k not in ("random_state", "rank")
+            k: v for k, v in self.params.items() if k not in ("random_state", "rank")
         }
         self.model = CMF(
             k=self.rank,
@@ -98,7 +97,9 @@ class ALSBaseline(Baseline):
 
         return self
 
-    def predict(self, X: np.ndarray, M: np.ndarray, eval_mask: Any = None, **kwargs: Any) -> np.ndarray:
+    def predict(
+        self, X: np.ndarray, M: np.ndarray, eval_mask: Any = None, **kwargs: Any
+    ) -> np.ndarray:
         """
         Predict missing values.
 
@@ -122,7 +123,9 @@ class ALSBaseline(Baseline):
             if len(rows_idx) == 0:
                 return np.full((m, n), gm, dtype=np.float64)
             # Batch predict only eval_mask entries
-            preds_flat = np.asarray(self.model.predict(rows_idx, cols_idx), dtype=np.float64)
+            preds_flat = np.asarray(
+                self.model.predict(rows_idx, cols_idx), dtype=np.float64
+            )
             preds_flat = np.nan_to_num(preds_flat, nan=gm, posinf=gm, neginf=gm)
             preds = np.full((m, n), gm, dtype=np.float64)
             preds[rows_idx, cols_idx] = preds_flat
@@ -131,7 +134,9 @@ class ALSBaseline(Baseline):
         # Full matrix prediction: predict all entries
         user_ids = np.repeat(np.arange(m), n)
         item_ids = np.tile(np.arange(n), m)
-        preds_flat = np.asarray(self.model.predict(user_ids, item_ids), dtype=np.float64)
+        preds_flat = np.asarray(
+            self.model.predict(user_ids, item_ids), dtype=np.float64
+        )
         preds_flat = np.nan_to_num(preds_flat, nan=gm, posinf=gm, neginf=gm)
         return preds_flat.reshape(m, n)
 
