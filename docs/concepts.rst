@@ -1,11 +1,13 @@
-How ProbMC gets 2.02
-====================
+.. _how-probmc-gets-2-02:
+
+How the two layers predict a rating
+===================================
 
 .. container:: concept-intro
 
    User 1 rated item A a **4** and item B a **3**. Their rating for C is
-   missing. ProbMC uses the other eleven ratings in the
-   :ref:`quickstart matrix <quickstart>` to fill that cell.
+   missing. Follow the eleven known ratings through both layers to see why
+   the :ref:`quickstart <quickstart>` predicts **2.02** for that cell.
 
 .. raw:: html
 
@@ -23,6 +25,44 @@ How ProbMC gets 2.02
    :depth: 1
    :backlinks: none
    :class: concept-contents
+
+.. _model-architecture:
+
+Where each layer enters
+-----------------------
+
+.. raw:: html
+
+   <figure class="layer-figure" aria-label="The two prediction layers">
+     <div class="layer-flow">
+       <a href="#learn-a-pattern-across-users-and-items">Structural fit</a>
+       <span aria-hidden="true">+</span>
+       <a href="#add-the-residual-and-return-to-rating-units">Residual fit</a>
+       <span aria-hidden="true">=</span>
+       <strong>Prediction</strong>
+     </div>
+     <figcaption>Optional debiasing weights the observations used by both layers.</figcaption>
+   </figure>
+
+**Layer 1 · Structure.** Fit a baseline from row and column patterns.
+A user who rates generously can raise the estimate even for an item
+they have never rated.
+
+**Layer 2 · Residuals.** At each observed cell, subtract the baseline
+from the rating. Fit a second model to those differences. If users with
+similar tastes consistently rate certain items above their baselines,
+this layer can raise the estimate for a missing pair.
+
+**Optional third layer · Debiasing.** Users choose which items to rate.
+With ``ips_weighted=True``, ProbMC estimates an item's chance of being
+rated from the fraction of users who rated it. An item rated by 10% of
+users gets twice the relative weight of one rated by 20%. The model clips
+very small probabilities, normalizes the inverse weights, and uses them in
+both fits and in conformal calibration. This changes how much each
+observation counts. The prediction still adds the two fitted terms.
+
+The example below uses equal observation weights. Both layers work in
+standardized units until the final step converts the result back to stars.
 
 .. _start-with-the-observed-entries:
 
@@ -71,8 +111,8 @@ all observed ratings are equal.
 
 .. _learn-a-pattern-across-users-and-items:
 
-Combine the user and item effects
----------------------------------
+Layer 1 in numbers
+------------------
 
 The default model uses truncated singular value decomposition (SVD) to
 summarize rows and columns. It starts with the standardized ratings in a
@@ -104,8 +144,8 @@ deviations below the mean.
 
 .. _add-the-residual-and-return-to-rating-units:
 
-Return to rating units
-----------------------
+Layer 2 and the final rating
+----------------------------
 
 The structural fit leaves a **residual** at each known cell: its standardized
 rating minus its fitted value. ProbMC initializes the unknown residuals with
@@ -240,5 +280,6 @@ out before the model selects its calibration entries.
 
    </details>
 
-See the :doc:`Python API <api>` for model fitting, variance estimates, and
-prediction intervals.
+Use the :ref:`production guidance <production-fit>` to evaluate intervals
+on your data. The :doc:`Python API <api>` documents the fitting and
+prediction methods.

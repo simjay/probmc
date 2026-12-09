@@ -1,13 +1,16 @@
-Probabilistic matrix completion
-===============================
+.. _probabilistic-matrix-completion:
+
+Matrix completion with per-entry uncertainty
+============================================
 
 .. container:: introduction
 
-   Estimate missing entries in a numeric matrix with Python. ProbMC learns
-   structure and residual variation from the observed values and can estimate
-   uncertainty for each prediction.
+   Estimate a missing rating and get a prediction interval for that user
+   and item. ProbMC first learns patterns across users and items, then
+   learns from the errors those patterns leave behind. An optional
+   debiasing step gives more weight to rarely observed items.
 
-   :ref:`Installation <installation>` · :ref:`Run the quickstart <quickstart>`
+   :ref:`Try the quickstart <quickstart>` · :ref:`Evaluate for production <production-fit>`
 
 .. raw:: html
 
@@ -24,6 +27,19 @@ Probabilistic matrix completion
      </table>
      <p class="matrix-key"><span aria-hidden="true"></span><a href="concepts.html">How ProbMC gets 2.02</a></p>
    </figure>
+
+How does it compare?
+--------------------
+
+On a MovieLens subset with **one million cells**, ProbMC took **0.087 s**
+to fit and predict the full matrix. Bayesian probabilistic matrix
+factorization (BPMF) took **1.84 s**. On the 10,000-cell subset, the
+difference was only 0.045 s.
+
+The same ProbMC configuration had lower average prediction error than
+BPMF on all four workloads. Biased matrix factorization had lower error
+than ProbMC on three. See the :doc:`benchmark results <benchmarks>`
+for timings, data splits, and the settings used.
 
 .. _installation:
 
@@ -97,5 +113,6 @@ estimates, confidence intervals, and model persistence.
    :hidden:
 
    concepts
+   benchmarks
    cli
    api
