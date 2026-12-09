@@ -117,7 +117,7 @@ main.reference { max-width: 960px; min-height: 70vh; }
   pre { padding: 16px; }
 }
 @media (max-width: 520px) {
-  .bar nav { order: 1; width: 100%; margin: 0; gap: 24px; }
+  .bar nav { order: 1; width: 100%; margin: 0; gap: 0 12px; flex-wrap: wrap; }
   .bar { row-gap: 4px; }
   .search { margin-left: auto; border: 0; }
   .matrix-figure figcaption { font-size: 22px; }
@@ -149,7 +149,7 @@ main.concepts { max-width: 1152px; }
 .concepts > section > section { grid-column: 1; min-width: 0; }
 .concepts .concept-contents {
   grid-column: 2;
-  grid-row: 3 / span 4;
+  grid-row: 3 / span 5;
   align-self: start;
   position: sticky;
   top: 24px;
@@ -187,3 +187,24 @@ main.concepts { max-width: 1152px; }
   .concepts .concept-contents { position: static; margin: 24px 0; }
   .contributions th, .contributions td { padding: 8px; }
 }
+
+.measurements { width: 100%; max-width: 72ch; border-collapse: collapse; }
+.measurements caption { text-align: left; padding-bottom: 8px; color: var(--muted); font-size: 14px; }
+.measurements th, .measurements td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.measurements th { background: var(--wash); font-weight: 600; }
+.measurements :is(th, td):first-child { text-align: left; }
+.measurements p { margin: 0; }
+@media (max-width: 520px) {
+  .measurements { font-size: 14px; }
+  .measurements th, .measurements td { padding: 8px 4px; }
+}
+
+.layer-figure { margin: 20px 0; padding: 16px; background: var(--wash); }
+.layer-flow { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; font: 20px/1.5 var(--serif); }
+.layer-flow strong { color: var(--ink); }
+.layer-figure figcaption { margin-top: 8px; color: var(--muted); font-size: 14px; }
