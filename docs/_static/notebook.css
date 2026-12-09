@@ -134,3 +134,56 @@ main.reference { max-width: 960px; min-height: 70vh; }
   background: var(--wash);
 }
 .worked-equation p { margin: 4px 0; font: 20px/1.5 var(--serif); }
+
+/* The worked example shares its first row with the input ratings. */
+main.concepts { max-width: 1152px; }
+.concepts > section {
+  display: grid;
+  grid-template-columns: minmax(0, 2.2fr) minmax(220px, 1fr);
+  gap: 0 56px;
+}
+.concepts > section > h1 { align-self: end; margin: 0; }
+.concepts .concept-intro { grid-column: 1; max-width: 55ch; }
+.concept-intro p { font-size: 18px; line-height: 1.55; color: var(--muted); }
+.concepts .tutorial-rating { width: 100%; margin: 0; padding: 20px; }
+.concepts > section > section { grid-column: 1; min-width: 0; }
+.concepts .concept-contents {
+  grid-column: 2;
+  grid-row: 3 / span 4;
+  align-self: start;
+  position: sticky;
+  top: 24px;
+  margin: 48px 0 0;
+  padding: 0 0 0 16px;
+  border: 0;
+  border-left: 1px solid var(--line);
+  background: transparent;
+}
+.concept-contents .topic-title { margin: 0 0 8px; color: var(--muted); font-size: 14px; }
+.concept-contents ul { margin: 0; padding: 0; list-style: none; }
+.concept-contents li { margin: 0; }
+.concept-contents a { display: inline-block; padding: 4px 0; }
+.concepts h2 { margin: 32px 0 16px; font-size: clamp(30px, 3vw, 38px); }
+.concepts > section > section + section { padding-top: 0; }
+.concepts h3 { margin: 28px 0 12px; }
+.concepts .worked-equation { padding: 8px 16px; margin: 16px 0; border-color: var(--line); }
+.concepts .result-equation { border-color: var(--accent); }
+.result-equation strong { color: var(--accent); }
+.contributions { width: 100%; border-collapse: collapse; margin: 16px 0; }
+.contributions th, .contributions td { text-align: left; border: 0; padding: 8px 12px; }
+.contributions tr { border-bottom: 1px solid var(--line); }
+.contributions thead { background: var(--wash); }
+.contributions th { font-weight: 500; }
+.contributions p { margin: 0; }
+.contributions th:last-child, .contributions td:last-child { text-align: right; white-space: nowrap; }
+.contributions td:last-child { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.example-code { margin: 16px 0 20px; border-block: 1px solid var(--line); }
+.example-code summary { padding: 12px 4px; color: var(--accent); cursor: pointer; }
+.example-code summary:hover { text-decoration: underline; text-underline-offset: .2em; }
+.example-code[open] { padding-bottom: 8px; }
+@media (max-width: 760px) {
+  .concepts > section { display: block; }
+  .concepts .tutorial-rating { margin: 20px 0; }
+  .concepts .concept-contents { position: static; margin: 24px 0; }
+  .contributions th, .contributions td { padding: 8px; }
+}

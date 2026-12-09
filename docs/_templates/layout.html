@@ -17,7 +17,7 @@
 </div></header>
 {% endblock %}
 {% block content %}
-<main id="main" class="shell {% if pagename == 'index' %}guide{% else %}reference{% endif %}" tabindex="-1">
+<main id="main" class="shell {% if pagename == 'index' %}guide{% elif pagename == 'concepts' %}reference concepts{% else %}reference{% endif %}" tabindex="-1">
 {% block body %}{% endblock %}
 </main>
 {% endblock %}
@@ -25,6 +25,6 @@
 <footer class="shell foot">
   <span>ProbMC {{ release }}</span>
   <a href="https://pypi.org/project/probmc/{{ release }}/">Package on PyPI</a>
-  {% if show_source and has_source and sourcename %}<a href="{{ pathto('_sources/' + sourcename, true) }}">Page source</a>{% endif %}
+  <a href="https://github.com/simjay/probmc">GitHub</a>
 </footer>
 {% endblock %}
