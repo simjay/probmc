@@ -1,28 +1,50 @@
 How ProbMC gets 2.02
 ====================
 
-User 1 gave items A and B ratings of 4 and 3. What would they give item C?
-The :ref:`quickstart <quickstart>` predicts **2.02**. Here is how the eleven
-known ratings lead to that number, and how to check the uncertainty of a
-prediction when you have more data.
+.. container:: concept-intro
+
+   User 1 rated item A a **4** and item B a **3**. Their rating for C is
+   missing. ProbMC uses the other eleven ratings in the
+   :ref:`quickstart matrix <quickstart>` to fill that cell.
 
 .. raw:: html
 
    <figure class="matrix-figure tutorial-rating" aria-labelledby="row-caption">
-     <figcaption id="row-caption">User 1 <span>Quickstart ratings</span></figcaption>
-     <table aria-label="User 1 gave A a 4 and B a 3. C is estimated at 2.02.">
+     <figcaption id="row-caption">User 1</figcaption>
+     <table aria-label="User 1's ratings. Item C is estimated.">
        <thead><tr><th scope="col">Item A</th><th scope="col">Item B</th><th scope="col">Item C</th></tr></thead>
        <tbody><tr><td>4</td><td>3</td><td class="estimated">2.02</td></tr></tbody>
      </table>
      <p class="matrix-key"><span aria-hidden="true"></span>Estimated rating</p>
    </figure>
 
-Start with the observed entries
--------------------------------
+.. contents:: On this page
+   :local:
+   :depth: 1
+   :backlinks: none
+   :class: concept-contents
 
-Let *X* be the ratings matrix and *M* its observation mask. In the first row,
-the mask is ``[1, 1, 0]``. A zero in *M* marks an unknown rating. An actual
-rating of zero would have a 1 in the mask.
+.. _start-with-the-observed-entries:
+
+Put the ratings on a common scale
+---------------------------------
+
+The first row of the ratings matrix is ``[4, 3, 0]``. Its mask is
+``[1, 1, 0]``: only the first two entries count as observations. Across
+all four rows, the eleven observed ratings sum to 28. Their mean (μ) is
+28/11 ≈ 2.5455 and their standard deviation (σ) is 1.3048.
+
+.. container:: worked-equation
+
+   z = (rating − μ) / (σ + 10⁻⁸)
+
+On this scale, user 1's rating of 4 becomes +1.115. Positive values are
+above the observed mean. The small constant keeps division defined even if
+all observed ratings are equal.
+
+.. raw:: html
+
+   <details class="example-code"><summary>Set up the matrix and mask in Python</summary>
 
 .. testcode::
 
@@ -37,62 +59,73 @@ rating of zero would have a 1 in the mask.
    observed[0, 2] = 0
 
    known = ratings[observed == 1]
-   print(known.size, f"{known.mean():.4f}", f"{known.std():.4f}")
+   print(f"Mean: {known.mean():.4f}, standard deviation: {known.std():.4f}")
 
 .. testoutput::
 
-   11 2.5455 1.3048
+   Mean: 2.5455, standard deviation: 1.3048
 
-The known ratings sum to 28, so their mean is μ = 28/11. Their population
-standard deviation is σ ≈ 1.3048. ProbMC centers and scales the data before
-fitting. For example, a rating of 4 sits about 1.115 standard deviations
-above the mean.
+.. raw:: html
 
-.. container:: worked-equation
+   </details>
 
-   z = (x − μ) / (σ + 10⁻⁸)
+.. _learn-a-pattern-across-users-and-items:
 
-Learn a pattern across users and items
---------------------------------------
+Combine the user and item effects
+---------------------------------
 
-Imagine learning that one user tends to rate everything highly, while one
-item tends to receive low ratings. The default structure learner can combine
-both effects. It uses a truncated singular value decomposition (SVD) of
-the sparse standardized matrix to give each user and item a short vector.
-Unobserved cells contribute zero to this initial matrix on the centered scale.
-Here **rank 2** gives each vector two coordinates.
+The default model uses truncated singular value decomposition (SVD) to
+summarize rows and columns. It starts with the standardized ratings in a
+sparse matrix, with zero in unobserved positions. At **rank 2**, each user
+and each item gets two coordinates.
 
-For every observed rating, linear regression receives the user's coordinates
-and the item's coordinates side by side. It fits an intercept and weights
-that minimize the sum of squared errors on those eleven ratings. To predict
-a new pair, it adds the two weighted contributions to the intercept. Each
-contribution is a dot product: multiply each coordinate by its fitted weight
-and add the products.
+A linear regression learns weights for those coordinates by minimizing
+squared error over the observed entries. For user 1 and item C, it adds
+three terms in standardized units.
 
-.. container:: worked-equation
+.. list-table::
+   :header-rows: 1
+   :class: contributions
 
-   structure = intercept + user contribution + item contribution
+   * - Fitted term
+     - Value
+   * - Intercept shared by all pairs
+     - −0.1546
+   * - User 1 coordinates × user weights (dot product)
+     - +0.5320
+   * - Item C coordinates × item weights (dot product)
+     - −0.7773
+   * - Structural estimate
+     - **−0.3999**
 
-   User 1, item C ≈ −0.1546 + 0.5320 − 0.7773 ≈ −0.3999
+The user term raises the estimate, but the item term lowers it by more.
+Together with the intercept, they place this cell about 0.40 standard
+deviations below the mean.
 
-Add the residual and return to rating units
--------------------------------------------
+.. _add-the-residual-and-return-to-rating-units:
 
-For each known cell, the residual is the standardized rating minus its
-structural estimate. The iterative SVD learner fills unknown residuals
-with the mean observed residual, fits a rank-two approximation, and updates
-the unknown cells from that approximation. It keeps the observed residuals
-fixed while iterating.
+Return to rating units
+----------------------
 
-For user 1 and item C, the fitted residual correction is effectively zero.
-The structural estimate is already about 0.3999 standard deviations below
-the mean. Converting back to the original units gives the blue cell.
+The structural fit leaves a **residual** at each known cell: its standardized
+rating minus its fitted value. ProbMC initializes the unknown residuals with
+the mean known residual, fits a rank-two approximation with SVD, and updates
+only the unknown residuals. Repeating this step lets patterns in the errors
+adjust the estimate.
 
-.. container:: worked-equation
+At user 1, item C, the residual correction rounds to zero. Add it to the
+structural estimate, multiply by σ, and add back μ.
 
-   rating = μ + σ × (structure + residual)
+.. container:: worked-equation result-equation
 
    2.5455 + 1.3048 × (−0.3999 + 0.0000) ≈ **2.02**
+
+.. raw:: html
+
+   <details class="example-code"><summary>Reproduce the prediction and fitted terms</summary>
+
+Continue with the matrix and mask above. The inspection code below uses the
+fitted learners from ProbMC 0.1.0.
 
 .. testcode::
 
@@ -100,67 +133,84 @@ the mean. Converting back to the original units gives the blue cell.
        residual_params={"iterative_svd": {"rank": 2}}, random_state=42
    )
    model.fit(ratings, observed)
-   print(f"{model.predict()[0, 2]:.5f}")
+   print(f"Rating: {model.predict()[0, 2]:.5f}")
 
-.. testoutput::
-
-   2.02365
-
-To inspect that calculation in version 0.1.0, read the fitted linear
-regression. Its first two coefficients weight the user coordinates and its
-last two weight the item coordinates. Python uses ``@`` for the dot product.
-
-.. testcode::
-
-   cell = (0, 2)
    structure = model.structure_learner_ex
-   coef = structure.model.coef_
-   terms = (structure.model.intercept_, structure.U[0] @ coef[:2],
-            structure.V[2] @ coef[2:])
-   correction = model.residual_learner_ex.predict()[cell]
-   print(*(f"{value:.4f}" for value in terms))
-   print(f"Residual magnitude: {abs(correction):.4f}")
+   weights = structure.model.coef_
+   print(f"Intercept: {structure.model.intercept_:+.4f}")
+   print(f"User: {structure.U[0] @ weights[:2]:+.4f}")
+   print(f"Item: {structure.V[2] @ weights[2:]:+.4f}")
+   residual = model.residual_learner_ex.predict()[0, 2]
+   print(f"Residual magnitude: {abs(residual):.4f}")
 
 .. testoutput::
 
-   -0.1546 0.5320 -0.7773
+   Rating: 2.02365
+   Intercept: -0.1546
+   User: +0.5320
+   Item: -0.7773
    Residual magnitude: 0.0000
 
-The true rating for this cell is unknown. To measure prediction quality,
-set aside ratings whose values you know, hide them from the model, and then
-compare the predictions to those values.
+.. raw:: html
 
-How uncertain is a prediction?
-------------------------------
+   </details>
 
-With ``estimate_variance=True``, ProbMC fits two quantities in standardized
-units: the expected rating *m* and the expected squared rating *s*. Subtracting
-the square of the first estimate from the second gives the variance estimate. The maximum clips negative estimates
-to zero. Multiplication by σ² converts variance back to squared rating units.
+.. _how-uncertain-is-a-prediction:
+
+Check the prediction interval
+-----------------------------
+
+How close is 2.02 to the rating user 1 would give? That rating is unknown.
+To check an uncertainty estimate, hide some **known** ratings and count how
+often the intervals contain them.
+
+With ``estimate_variance=True``, ProbMC fits the expected standardized
+rating (*m*) and its expected square (*s*). Subtracting *m²* from *s*
+estimates variance. ProbMC clips negative estimates to zero and rescales
+them to squared rating units.
 
 .. container:: worked-equation
 
    variance = σ² × max(s − m², 0)
 
-   prediction interval = predicted rating ± q × √variance
+   interval = predicted rating ± q × √variance
 
-The default holdout calibration sets aside 20% of the supplied observed
-entries. On each calibration cell it divides the absolute prediction error
-by the estimated standard deviation, using a small floor for that division.
-For a requested 90% interval, *q* is the empirical 90th percentile of those
-scores. The interval describes a range for a missing rating. Its coverage
-can be measured on a **separate test set**.
+In the default holdout mode, the model reserves 20% of supplied observations
+for calibration. It scores each calibration cell by dividing its absolute
+prediction error by its estimated standard deviation, with a small floor in
+the denominator. For a 90% interval, *q* is the 90th percentile of those
+scores.
 
-Check coverage and width together
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.. _check-coverage-and-width-together:
 
-Eleven observations leave only two calibration ratings. Try a larger
-example with 60 users and 40 items. The generator gives each user and item
-an effect, then adds independent noise. Hide about a fifth of the ratings
-for evaluation before fitting. ProbMC draws its calibration set from the
-remaining observations.
+What happened on held-out ratings?
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The quickstart has only enough observations for two calibration cells.
+In a larger synthetic example, we generated 60 users and 40 items, then
+hid 476 ratings for evaluation. The model used the remaining 1,924 for
+fitting and calibration.
+
+**354 of 476 held-out ratings fell inside the intervals.** That is 74.4%
+coverage against a 90% target. At 122 test cells, estimated variance clipped
+to zero and the two endpoints coincided. At cells with positive variance,
+a large calibration multiplier pushed the endpoints apart. The median
+interval width was 5,007 rating units, far wider than the ratings in this
+example. Coverage and width together show why these intervals performed
+poorly on this run.
+
+.. raw:: html
+
+   <details class="example-code"><summary>Run the held-out experiment</summary>
+
+This example runs independently with ProbMC 0.1.0. The generator combines a
+user effect, an item effect, and independent noise. The test mask is held
+out before the model selects its calibration entries.
 
 .. testcode::
+
+   import numpy as np
+   from probmc import ProbabilisticMatrixCompletion
 
    rng = np.random.default_rng(7)
    users = rng.normal(size=(60, 1))
@@ -168,8 +218,10 @@ remaining observations.
    truth = 3 + 0.5 * users + 0.4 * items + rng.normal(0, 0.45, (60, 40))
 
    test = rng.random(truth.shape) < 0.2
-   train_mask = (~test).astype(int)
-   model.fit(np.where(test, 0, truth), train_mask, estimate_variance=True)
+   model = ProbabilisticMatrixCompletion(
+       residual_params={"iterative_svd": {"rank": 2}}, random_state=42
+   )
+   model.fit(np.where(test, 0, truth), (~test).astype(int), estimate_variance=True)
    lower, upper = model.get_confidence_interval(0.90)
 
    covered = (lower[test] <= truth[test]) & (truth[test] <= upper[test])
@@ -184,10 +236,9 @@ remaining observations.
    Zero-width intervals: 122
    Median width: 5,007 rating units
 
-**The requested 90% interval covered 74.4% in this run.** The width explains
-part of what happened. At 122 test cells the estimated variance clipped to
-zero, so both endpoints coincided. Elsewhere a large calibration multiplier
-produced very wide intervals. Reporting coverage alongside width exposes both
-behaviors. These figures describe this synthetic example with version 0.1.0.
+.. raw:: html
 
-See the :doc:`Python API <api>` for the fit, variance, and interval methods.
+   </details>
+
+See the :doc:`Python API <api>` for model fitting, variance estimates, and
+prediction intervals.
