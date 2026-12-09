@@ -9,7 +9,7 @@
   </a>
   <span class="edition">v{{ release }}</span>
   <nav aria-label="Documentation">
-    {% for page, label in [('index', 'Guide'), ('cli', 'CLI'), ('api', 'Python API')] %}
+    {% for page, label in [('index', 'Guide'), ('concepts', 'Concepts'), ('cli', 'CLI'), ('api', 'Python API')] %}
     <a href="{{ pathto(page) }}"{% if page == pagename %} aria-current="page"{% endif %}>{{ label }}</a>
     {% endfor %}
   </nav>

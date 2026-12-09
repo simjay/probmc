@@ -123,3 +123,14 @@ main.reference { max-width: 960px; min-height: 70vh; }
   .matrix-figure figcaption { font-size: 22px; }
   .foot { font-size: 12px; gap: 12px; }
 }
+
+.tutorial-rating { max-width: 440px; margin-block: 24px 32px; }
+.tutorial-rating th:first-child { text-align: center; }
+.worked-equation {
+  max-width: 72ch;
+  margin-block: 20px;
+  padding: 12px 20px;
+  border-left: 2px solid var(--accent);
+  background: var(--wash);
+}
+.worked-equation p { margin: 4px 0; font: 20px/1.5 var(--serif); }
