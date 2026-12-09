@@ -62,6 +62,12 @@ model.fit(X, train_mask, estimate_variance=True)
 X_pred = model.predict()
 X_var = model.get_variance()
 
+# Score paired rows and columns directly
+entries = np.where(test_mask)
+means = model.predict(entries=entries)
+variances = model.get_variance(entries=entries)
+lower, upper = model.get_confidence_interval(0.95, entries=entries)
+
 # Evaluate performance on held-out test entries
 from probmc.core.metrics import compute_rmse, compute_mae
 

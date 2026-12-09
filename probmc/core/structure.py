@@ -88,6 +88,10 @@ class StructureLearner:
         """
         raise NotImplementedError
 
+    def predict_entries(self, rows: np.ndarray, cols: np.ndarray) -> np.ndarray:
+        """Score aligned row and column indices."""
+        raise NotImplementedError
+
 
 class LinearStructureLearner(StructureLearner):
     """
@@ -178,3 +182,16 @@ class LinearStructureLearner(StructureLearner):
             features = np.column_stack([U_expanded, V_expanded])
             predictions = self.model.predict(features)
             return predictions.reshape(n_rows, n_cols)
+
+    def predict_entries(self, rows: np.ndarray, cols: np.ndarray) -> np.ndarray:
+        if not self.is_fitted or self.model is None:
+            raise ValueError("Model must be fitted before prediction")
+        assert self.U is not None and self.V is not None
+        if not rows.size:
+            return np.empty(0, dtype=self.model.coef_.dtype)
+        u, v = self.U[rows], self.V[cols]
+        if self.closed_form:
+            rank = u.shape[1]
+            coef = self.model.coef_
+            return (u @ coef[:rank] + v @ coef[rank:]) + self.model.intercept_
+        return self.model.predict(np.column_stack((u, v)))
