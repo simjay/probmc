@@ -22,7 +22,7 @@ Probabilistic matrix completion
          <tr><th scope="row">User 4</th><td>2</td><td>1</td><td>1</td></tr>
        </tbody>
      </table>
-     <p class="matrix-key"><span aria-hidden="true"></span>Predicted by the quickstart</p>
+     <p class="matrix-key"><span aria-hidden="true"></span><a href="concepts.html">How ProbMC gets 2.02</a></p>
    </figure>
 
 .. _installation:
@@ -96,5 +96,6 @@ estimates, confidence intervals, and model persistence.
 .. toctree::
    :hidden:
 
+   concepts
    cli
    api
