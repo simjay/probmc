@@ -2,9 +2,11 @@
 Probabilistic Matrix Completion model.
 """
 
+from contextlib import nullcontext
 from typing import Any, Optional, Tuple
 
 import numpy as np
+from numpy.typing import ArrayLike
 
 from probmc.core.residual import ResidualLearner
 from probmc.core.structure import StructureLearner
@@ -19,6 +21,33 @@ from probmc.core.utils import (
     normalize_matrix,
     validate_inputs,
 )
+
+EntryIndices = tuple[ArrayLike, ArrayLike]
+_Coordinates = tuple[np.ndarray, np.ndarray]
+
+
+def _prediction_arithmetic(entries: EntryIndices | None):
+    # Preserve the dense API's NumPy error policy. Surface overflow on opt-in queries.
+    return (
+        nullcontext() if entries is None else np.errstate(over="raise", invalid="raise")
+    )
+
+
+def _entry_coordinates(entries: EntryIndices | None) -> _Coordinates | None:
+    if entries is None:
+        return None
+    if not isinstance(entries, tuple) or len(entries) != 2:
+        raise ValueError("entries must be a (rows, cols) tuple")
+    rows, cols = (np.asarray(axis) for axis in entries)
+    if rows.ndim != 1 or rows.shape != cols.shape:
+        raise ValueError("rows and cols must be equal-length one-dimensional sequences")
+    for axis in (rows, cols):
+        if axis.size:
+            if axis.dtype.kind not in "iu":
+                raise ValueError("Entry indices must be integers")
+            if int(axis.min()) < 0 or int(axis.max()) > np.iinfo(np.intp).max:
+                raise IndexError("Entry index out of range")
+    return rows.astype(np.intp, copy=False), cols.astype(np.intp, copy=False)
 
 
 class ProbabilisticMatrixCompletion:
@@ -177,24 +206,58 @@ class ProbabilisticMatrixCompletion:
 
         return self
 
-    def predict(self) -> np.ndarray:
+    def _predict_moment(
+        self,
+        structure: StructureLearner,
+        residual: ResidualLearner,
+        coordinates: _Coordinates | None,
+    ) -> np.ndarray:
+        if coordinates is None:
+            return structure.predict() + residual.predict()
+
+        rows, cols = coordinates
+        # Bound temporary factor gathers even for large or high-rank requests.
+        batch_size = max(1, min(65536, 524288 // residual.rank))
+
+        def score(i: np.ndarray, j: np.ndarray) -> np.ndarray:
+            values = structure.predict_entries(i, j) + residual.predict_entries(i, j)
+            if not np.all(np.isfinite(values)):
+                raise FloatingPointError(
+                    "Nonfinite moment while scoring requested entries"
+                )
+            return values
+
+        if len(rows) <= batch_size:
+            return score(rows, cols)
+        batches = []
+        for start in range(0, len(rows), batch_size):
+            batch = slice(start, start + batch_size)
+            batches.append(score(rows[batch], cols[batch]))
+        return np.concatenate(batches)
+
+    def _raw_mean(self, coordinates: _Coordinates | None) -> np.ndarray:
+        return self._predict_moment(
+            self.structure_learner_ex, self.residual_learner_ex, coordinates
+        )
+
+    def _original_mean(self, raw_mean: np.ndarray) -> np.ndarray:
+        if self.normalize and self.normalization_params is not None:
+            return denormalize_matrix(raw_mean, self.normalization_params)
+        return raw_mean
+
+    def predict(self, *, entries: EntryIndices | None = None) -> np.ndarray:
         """
         Make predictions using the fitted structure and residual learners.
 
-        Returns:
-            Predicted matrix values (denormalized if normalization was used)
+        Pass entries=(rows, cols) to return a vector in request order. The
+        two sequences contain paired, zero-based integer indices. Omitting
+        entries returns the full matrix. Values are in original data units.
         """
         if not self.is_fitted:
             raise ValueError("Model must be fitted before prediction")
 
-        X_struct = self.structure_learner_ex.predict()
-        X_residual = self.residual_learner_ex.predict()
-        X_pred = X_struct + X_residual
-
-        if self.normalize and self.normalization_params is not None:
-            X_pred = denormalize_matrix(X_pred, self.normalization_params)
-
-        return X_pred
+        with _prediction_arithmetic(entries):
+            return self._original_mean(self._raw_mean(_entry_coordinates(entries)))
 
     # ============================================================================
     # Uncertainty Quantification
@@ -300,13 +363,13 @@ class ProbabilisticMatrixCompletion:
         self.is_fitted = True
         self.has_variance = True
 
-    def get_variance(self) -> np.ndarray:
+    def get_variance(self, *, entries: EntryIndices | None = None) -> np.ndarray:
         """
         Get per-entry variance estimates using the second-moment approach.
 
         Var(X) = max(E[X^2] - (E[X])^2, 0)
 
-        Higher variance means more uncertainty about the prediction.
+        Pass entries=(rows, cols) to score the same paired indices as predict().
 
         Returns:
             Variance estimates (same shape as predictions), >= 0
@@ -323,15 +386,17 @@ class ProbabilisticMatrixCompletion:
                 "Use fit(X, M, estimate_variance=True) to enable."
             )
 
-        X_struct_ex = self.structure_learner_ex.predict()
-        X_residual_ex = self.residual_learner_ex.predict()
-        E_X = X_struct_ex + X_residual_ex
+        coordinates = _entry_coordinates(entries)
+        with _prediction_arithmetic(entries):
+            return self._variance_from_mean(self._raw_mean(coordinates), coordinates)
 
-        X_struct_ex2 = self.structure_learner_ex2.predict()
-        X_residual_ex2 = self.residual_learner_ex2.predict()
-        E_X2 = X_struct_ex2 + X_residual_ex2
-
-        variance = np.maximum(E_X2 - (E_X**2), 0.0)
+    def _variance_from_mean(
+        self, raw_mean: np.ndarray, coordinates: _Coordinates | None
+    ) -> np.ndarray:
+        second = self._predict_moment(
+            self.structure_learner_ex2, self.residual_learner_ex2, coordinates
+        )
+        variance = np.maximum(second - raw_mean**2, 0.0)
 
         if self.normalize and self.normalization_params is not None:
             variance *= self.normalization_params["std"] ** 2
@@ -339,7 +404,7 @@ class ProbabilisticMatrixCompletion:
         return variance
 
     def get_confidence_interval(
-        self, confidence_level: float = 0.95
+        self, confidence_level: float = 0.95, *, entries: EntryIndices | None = None
     ) -> Tuple[np.ndarray, np.ndarray]:
         """
         Get calibrated confidence intervals for predictions.
@@ -349,6 +414,8 @@ class ProbabilisticMatrixCompletion:
 
         Args:
             confidence_level: Confidence level (e.g., 0.95 for 95% CI)
+
+            entries: Optional paired row and column indices as in predict().
 
         Returns:
             Tuple of (lower_bound, upper_bound)
@@ -365,8 +432,11 @@ class ProbabilisticMatrixCompletion:
                 "Use fit(X, M, estimate_variance=True) to enable."
             )
 
-        X_pred = self.predict()
-        variance = self.get_variance()
+        coordinates = _entry_coordinates(entries)
+        with _prediction_arithmetic(entries):
+            raw_mean = self._raw_mean(coordinates)
+            variance = self._variance_from_mean(raw_mean, coordinates)
+            X_pred = self._original_mean(raw_mean)
         q = self.calibrator.quantile(confidence_level)
 
         std_dev = np.sqrt(variance)

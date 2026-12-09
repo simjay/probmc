@@ -88,11 +88,19 @@ same row and column.
        random_state=42,
    )
    model.fit(ratings, observed)
-   print(f"{model.predict()[0, 2]:.2f}")
+   entries = ([0], [2])  # User 1, item C
+   full = model.predict()
+   selected = model.predict(entries=entries)
+   np.testing.assert_allclose(selected, full[entries])
+   print(f"{selected[0]:.2f}")
 
 .. testoutput::
 
    2.02
+
+Use ``predict()`` for the full matrix or ``predict(entries=(rows, cols))``
+for a vector of selected predictions in request order. The
+:ref:`side-by-side API examples <selected-entries>` also show variance and intervals.
 
 .. _command-line:
 

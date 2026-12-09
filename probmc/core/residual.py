@@ -71,6 +71,10 @@ class ResidualLearner:
         """
         raise NotImplementedError
 
+    def predict_entries(self, rows: np.ndarray, cols: np.ndarray) -> np.ndarray:
+        """Score aligned row and column indices."""
+        raise NotImplementedError
+
 
 class IterativeSVDResidualLearner(ResidualLearner):
     """
@@ -151,6 +155,11 @@ class IterativeSVDResidualLearner(ResidualLearner):
         if not self.is_fitted or self.X_completed is None:
             raise ValueError("Model must be fitted before prediction")
         return self.X_completed
+
+    def predict_entries(self, rows: np.ndarray, cols: np.ndarray) -> np.ndarray:
+        if not self.is_fitted or self.X_completed is None:
+            raise ValueError("Model must be fitted before prediction")
+        return self.X_completed[rows, cols]
 
 
 class SGDResidualLearner(ResidualLearner):
@@ -345,4 +354,12 @@ class SGDResidualLearner(ResidualLearner):
         pred = self.U @ self.V.T
         if self.biased:
             pred += self._global_mean + self._b_user[:, None] + self._b_item[None, :]
+        return pred
+
+    def predict_entries(self, rows: np.ndarray, cols: np.ndarray) -> np.ndarray:
+        if not self.is_fitted:
+            raise ValueError("Model must be fitted before prediction")
+        pred = np.einsum("ij,ij->i", self.U[rows], self.V[cols])
+        if self.biased:
+            pred += self._global_mean + self._b_user[rows] + self._b_item[cols]
         return pred
